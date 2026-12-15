@@ -45,13 +45,55 @@ export const CTX_TONES: CtxToneItem[] = [
   { number: '333', name: 'Sitar 1', category: 'Indian', bestFor: 'Raag Yaman, Bhupali, Bhairav (use Pitch Bend wheel for Meend!)' },
   { number: '336', name: 'Sitar Pad', category: 'Indian', bestFor: 'Ambient devotional & atmospheric Raga intros' },
   { number: '363', name: 'Bansuri 1', category: 'Indian', bestFor: 'Soulful Raag Shivranjani, Bhupali & Bollywood melodies' },
-  { number: 'Indian Bank', name: 'Santoor / Sarod / Shehnai', category: 'Indian', bestFor: 'Festive melodies, Kashmiri/folk riffs & expressive leads' },
-  { number: 'Indian Bank', name: 'Tanpura / Shruti Box', category: 'Indian', bestFor: 'Dedicated drone layer for pure pitch & Sur training' },
-  { number: '001', name: 'Stage Piano', category: 'Piano & Keys', bestFor: 'Clean Western + Sargam note clarity, Happy Birthday & Pop' },
-  { number: 'Piano Bank', name: 'Warm Electric Piano', category: 'Piano & Keys', bestFor: 'Bollywood unplugged ballads & chord progressions' },
-  { number: 'Strings Bank', name: 'Warm Strings (Layer)', category: 'Guitar & Strings', bestFor: 'Press LAYER with Piano or Harmonium for concert fullness' },
-  { number: 'Guitar Bank', name: 'Nylon / Steel Guitar', category: 'Guitar & Strings', bestFor: 'Matching tone when practicing alongside acoustic guitar' },
+  { number: '177', name: 'Keharwa 1', taalBeats: '8 beats', category: 'Indian Taal', bestFor: 'Hindi songs and patriotic melodies' },
+  { number: '183', name: 'Bhajan 1', taalBeats: '8 beats', category: 'Indian Taal', bestFor: 'Bhajans and aarti' },
+  { number: '189', name: 'Indian Pop 1', taalBeats: '4/4', category: 'Folk & Pop', bestFor: 'Bollywood chord progressions' },
+  { number: '171', name: 'Bhangra 1', taalBeats: '4/4', category: 'Folk & Pop', bestFor: 'Punjabi folk and dance music' },
 ];
+
+// CT-X9000IN appendix, Rhythm List. Prefer the first style in a song's preset.
+const rhythmStyles: [RegExp, string][] = [
+  [/bhajan 2/i, '#184 Bhajan 2'],
+  [/bhajan|devotional|aarti|spiritual|भजन|आरती/i, '#183 Bhajan 1'],
+  [/bhangra 2/i, '#172 Bhangra 2'],
+  [/bhangra|punjabi/i, '#171 Bhangra 1'],
+  [/garba|dandiya/i, '#175 Garba 1'],
+  [/rajasthani/i, '#198 Rajasthani'],
+  [/qawwali/i, '#200 Qawwali'],
+  [/keh[ae]rwa|keherwa|ghazal/i, '#177 Keharwa 1'],
+  [/dadra/i, '#173 Dadra 1'],
+  [/indian pop 2/i, '#190 Indian Pop 2'],
+  [/indian pop 3/i, '#191 Indian Pop 3'],
+  [/indian pop 4/i, '#192 Indian Pop 4'],
+  [/indian pop 5/i, '#193 Indian Pop 5'],
+  [/indian pop|bollywood|hindi/i, '#189 Indian Pop 1'],
+  [/waltz/i, '#077 Waltz 1'],
+  [/6\/8 slow rock/i, '#265 6/8 Slow Rock'],
+  [/6\/8.*ballad/i, '#226 6/8 Ballad'],
+  [/6\/8/i, '#010 6/8 Pop'],
+  [/8.beat ballad/i, '#268 8 Beat Ballad'],
+  [/slow ballad/i, '#220 Slow Ballad 1'],
+  [/ballad/i, '#224 Pop Ballad'],
+  [/60s pop/i, '#019 60’s Pop'],
+  [/80s pop|synth pop/i, '#008 80’s Synth Pop'],
+  [/8.beat chill/i, '#025 Mellow 8 Beat'],
+  [/country/i, '#164 Country Pop'],
+  [/shuffle|blues/i, '#041 Shuffle Blues'],
+  [/acoustic|folk/i, '#022 Acoustic Guitar 8 Beat'],
+  [/rock/i, '#035 80’s Pop Rock'],
+  [/jazz|swing/i, '#072 Swing'],
+  [/reggae/i, '#102 Reggae'],
+  [/latin|rumba/i, '#096 Pop Rhumba'],
+  [/dance|electronic/i, '#056 Chart Dance'],
+  [/hip.hop/i, '#059 Hip-Hop'],
+  [/march/i, '#085 March 1'],
+];
+
+export function suggestRhythm(style: string): string {
+  const preset = CTX_RHYTHMS.find((item) => style.startsWith('#' + item.number));
+  if (preset) return '#' + preset.number + ' ' + preset.name;
+  return rhythmStyles.find(([pattern]) => pattern.test(style))?.[1] ?? '#023 Straight 8 Beat';
+}
 
 export const CTX_RHYTHMS: CtxRhythmItem[] = [
   { number: '205', name: 'Keharwa Tanpura & Tabla', taalBeats: '8 Beats (4+4)', category: 'Tanpura + Tabla', bestFor: 'BEST for daily Sargam, Alankars, Raag Kafi & Bollywood songs!' },
@@ -264,7 +306,7 @@ export function getCtx9000PresetForLesson(lessonId: string, saId: string): SongC
     'melody-saare-jahan': {
       tone: '#363 Bansuri 1 or #001 Stage Piano',
       layerTone: 'Warm Strings',
-      rhythm: 'Keharwa 1 / #205 Keharwa Tanpura & Tabla',
+      rhythm: '#177 Keharwa 1',
       tempo: 76,
       chordMode: 'Fingerd1 (ACCOMP ON + SYNCHRO START)',
       leftHandChords: ['C', 'G', 'F', 'C'],
@@ -272,7 +314,7 @@ export function getCtx9000PresetForLesson(lessonId: string, saId: string): SongC
     },
     'melody-jana-gana': {
       tone: '#001 Stage Piano + LAYER Warm Strings',
-      rhythm: 'Keharwa 1 (or Slow March · 72 BPM)',
+      rhythm: '#177 Keharwa 1',
       tempo: 72,
       chordMode: 'Fingerd1 (ACCOMP ON)',
       leftHandChords: ['C', 'F', 'G7', 'C'],
@@ -280,7 +322,7 @@ export function getCtx9000PresetForLesson(lessonId: string, saId: string): SongC
     },
     'melody-happy-birthday': {
       tone: '#001 Stage Piano (or Electric Piano)',
-      rhythm: 'Waltz / #206 Dadra (3/4 feel)',
+      rhythm: '#077 Waltz 1',
       tempo: 84,
       chordMode: 'CASIO Cd or Fingerd1',
       leftHandChords: ['C', 'G7', 'F', 'C'],
@@ -299,6 +341,7 @@ export function getCtx9000PresetForLesson(lessonId: string, saId: string): SongC
 
   return {
     ...chosen,
+    playingTip: chosen.playingTip.replace(/\b[A-G](?:#|7)?(?!\w)/g, (note) => transposeChordLabel(note, saIdx)),
     leftHandChords: chosen.leftHandChords.map((c) => {
       // Handle flat Bb cleanly as A#
       const normalized = c.startsWith('Bb') ? `A#${c.slice(2)}` : c;
