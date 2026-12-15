@@ -640,12 +640,13 @@ export function App() {
 
   const targetInfo = targetMidi != null ? getSwaraInfo(targetMidi, saMidi) : null;
   const todaySeconds = getDayTotalSeconds(diary.days[getTodayKey()]);
-  const saTransposeSteps = WESTERN_NOTES.indexOf(saId as (typeof WESTERN_NOTES)[number]);
   const dynamicCoachSketch =
     streak >= 3
       ? assetUrl('sketches/stage-rockstar-sketch.jpg')
       : streak >= 1
       ? assetUrl('sketches/chord-master-sketch.jpg')
+      : instrument === 'guitar'
+      ? assetUrl('sketches/guitar-hero-sketch.jpg')
       : assetUrl('sketches/studio-jam-sketch.jpg');
 
   return (
@@ -1020,7 +1021,7 @@ export function App() {
                 </div>
               </div>
 
-              {/* Sleek 1-Line Collapsible Casio CT-X9000IN Song Tip */}
+              {instrument !== 'guitar' && (
               <div className="ctx-song-bar compact">
                 <div
                   className="ctx-song-bar-head"
@@ -1030,7 +1031,7 @@ export function App() {
                   <div className="ctx-song-title-wrap">
                     <span className="ctx-mini-tag">CT-X9000IN</span>
                     <span className="ctx-song-summary">
-                      <strong>{ctxPreset.tone}</strong> · <strong>{ctxPreset.rhythm}</strong> · Chords:{' '}
+                      <strong>{ctxPreset.rhythm}</strong> · {bpm} BPM · 
                       <strong>{ctxPreset.leftHandChords.join(' – ')}</strong>
                     </span>
                   </div>
@@ -1062,16 +1063,45 @@ export function App() {
                       </button>
                     </div>
                     <div className="ctx-song-details-row">
+                      <span><strong>Tone:</strong> {ctxPreset.tone}</span>
                       <span><strong>Chord Mode:</strong> {ctxPreset.chordMode}</span>
-                      {saTransposeSteps > 0 && (
-                        <span><strong>Transpose:</strong> <code>+{saTransposeSteps}</code> for Sa={saId}</span>
-                      )}
+                      <span>Play the displayed chords with transpose at 0.</span>
                       <span>{ctxPreset.playingTip}</span>
                     </div>
                   </div>
                 )}
               </div>
+              )}
             </section>
+
+            {/* Hero Interactive Instrument Stage */}
+            <div className="instruments-stack">
+              {(instrument === 'guitar' || instrument === 'both') && (
+                <GuitarFretboard
+                  saMidi={saMidi}
+                  labelMode={labelMode}
+                  scaleSemitones={lesson.scaleSemitones}
+                  targetMidi={targetMidi}
+                  detectedMidi={reading?.midi ?? null}
+                  evalStatus={feedback?.status ?? null}
+                  demoMidi={demoMidi}
+                  onPlayNote={(m) => handleVirtualOrMidiPlay(m, 'virtual', 'guitar')}
+                />
+              )}
+
+              {(instrument === 'keyboard' || instrument === 'both') && (
+                <StudioKeyboard
+                  saMidi={saMidi}
+                  labelMode={labelMode}
+                  scaleSemitones={lesson.scaleSemitones}
+                  targetMidi={targetMidi}
+                  detectedMidi={reading?.midi ?? null}
+                  evalStatus={feedback?.status ?? null}
+                  demoMidi={demoMidi}
+                  onPlayNote={(m) => handleVirtualOrMidiPlay(m, 'virtual', 'keyboard')}
+                />
+              )}
+            </div>
 
             {/* Compact Live Pitch + Guru Coaching Strip */}
             <div className="guru-hud-grid compact">
@@ -1144,7 +1174,11 @@ export function App() {
                           ? `Play ${targetInfo.swara.name} (${targetInfo.formattedDisplay} · ${targetInfo.western})`
                           : 'Ready!'}
                       </h3>
-                      <p className="coach-detail compact">{lesson.guruTip}</p>
+                      <p className="coach-detail compact">{lesson.id === 'shuddha-saptak' && instrument !== 'both'
+                          ? instrument === 'guitar'
+                            ? 'Press just behind the fret wire and pluck the highlighted string.'
+                            : 'Play the highlighted key. Tuck your thumb under after Ga on the way up.'
+                          : lesson.guruTip}</p>
                     </div>
                     <img
                       src={dynamicCoachSketch}
@@ -1167,34 +1201,7 @@ export function App() {
               />
             )}
 
-            {/* Hero Interactive Instrument Stage */}
-            <div className="instruments-stack">
-              {(instrument === 'guitar' || instrument === 'both') && (
-                <GuitarFretboard
-                  saMidi={saMidi}
-                  labelMode={labelMode}
-                  scaleSemitones={lesson.scaleSemitones}
-                  targetMidi={targetMidi}
-                  detectedMidi={reading?.midi ?? null}
-                  evalStatus={feedback?.status ?? null}
-                  demoMidi={demoMidi}
-                  onPlayNote={(m) => handleVirtualOrMidiPlay(m, 'virtual', 'guitar')}
-                />
-              )}
 
-              {(instrument === 'keyboard' || instrument === 'both') && (
-                <StudioKeyboard
-                  saMidi={saMidi}
-                  labelMode={labelMode}
-                  scaleSemitones={lesson.scaleSemitones}
-                  targetMidi={targetMidi}
-                  detectedMidi={reading?.midi ?? null}
-                  evalStatus={feedback?.status ?? null}
-                  demoMidi={demoMidi}
-                  onPlayNote={(m) => handleVirtualOrMidiPlay(m, 'virtual', 'keyboard')}
-                />
-              )}
-            </div>
           </div>
         )}
 
@@ -1229,7 +1236,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'chords' && <ChordsAndCasioView saMidi={saMidi} />}
+        {activeTab === 'chords' && <ChordsAndCasioView saMidi={saMidi} key={saId} />}
 
         {activeTab === 'studio' && (
           <TunerAndProgressView
