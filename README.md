@@ -1,4 +1,10 @@
+<p align="center">
+  <img src="public/swaraguru-logo.jpg" alt="SwaraGuru Logo" width="140" style="border-radius: 24px;" />
+</p>
+
 # SwaraGuru — Indian Music Self-Learning Studio (Guitar & Casio CT-X9000IN Keyboard)
+
+**Live App (Free HTTPS):** https://rahuljjw82.github.io/swaraguru/
 
 A free, interactive Indian music (**Sa Re Ga Ma Pa Dha Ni Sa**) self-learning studio crafted for practicing **Guitar** and **Keyboard (Casio CT-X9000IN)** with real-time automatic note detection, Guru mistake coaching, Chords Academy, 143+ inbuilt Hindi & English songs, online synced lyrics, and a date-wise practice diary.
 

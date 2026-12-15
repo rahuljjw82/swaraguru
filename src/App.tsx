@@ -655,14 +655,17 @@ export function App() {
         <div className="header-inner">
           <div
             className="brand-block"
-            onClick={() => setActiveTab('studio')}
+            onClick={() => {
+              setActiveTab('practice');
+              setShowAllLessons(false);
+            }}
             style={{ cursor: 'pointer' }}
-            title="View Sketches & Practice Diary"
+            title="SwaraGuru Home"
           >
             <img
-              src={activeAvatarSrc}
-              alt={diary.studentName}
-              className="header-sketch-avatar"
+              src={assetUrl('swaraguru-logo.jpg')}
+              alt="SwaraGuru Logo"
+              className="brand-logo-img"
             />
             <div className="brand-text-wrap">
               <h1 className="brand-name">
@@ -718,10 +721,15 @@ export function App() {
             <button
               className={`today-timer-pill ${timerActive ? 'recording' : ''}`}
               onClick={() => setActiveTab('studio')}
-              title="Today's practice time — tap for Date-Wise Diary"
+              title={`${diary.studentName}'s Practice Diary & Sketches — Today: ${formatDurationShort(todaySeconds)}`}
             >
+              <img
+                src={activeAvatarSrc}
+                alt={diary.studentName}
+                className="timer-mini-avatar"
+              />
               <span className="timer-dot" />
-              <Clock size={13} />
+              <Clock size={12} />
               <span>{formatDurationShort(todaySeconds)}</span>
             </button>
 

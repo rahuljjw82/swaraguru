@@ -4818,3 +4818,41 @@ body {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ================= SWARAGURU BRAND LOGO ================= */
+.brand-logo-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1.5px solid rgba(245, 158, 11, 0.55);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.32), 0 0 10px rgba(245, 158, 11, 0.18);
+  flex-shrink: 0;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.brand-block:hover .brand-logo-img {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.36);
+}
+
+.timer-mini-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--amber);
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .brand-logo-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .timer-mini-avatar {
+    display: none;
+  }
+}
