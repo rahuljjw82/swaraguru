@@ -5353,3 +5353,65 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .jam-toolbar button { padding: 5px; font-size: .78rem; }
   .jam .player-center-card { padding: 10px; }
 }
+
+/* Chord and strumming reference stays visible above the lyrics. */
+.playing-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  border-top: 1px solid var(--jam-line);
+  padding: 14px 0 18px;
+}
+.guide-heading, .song-chords {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.guide-heading {
+  color: var(--jam-muted);
+  font-size: .86rem;
+  font-weight: 700;
+  min-height: 30px;
+}
+.playing-guide .guide-heading button {
+  padding: 4px 9px;
+  font-size: .8rem;
+  color: var(--jam-accent);
+  background: var(--jam-soft);
+}
+.song-chords { margin: 6px 0; }
+.song-chords strong {
+  min-width: 39px;
+  padding: 6px 9px;
+  color: var(--text-primary);
+  font-size: 1.06rem;
+  text-align: center;
+  background: var(--jam-inset);
+  border-radius: 8px;
+  border: 1px solid var(--jam-line);
+}
+.song-chords .sounding { background: #ffca62; color: #281a00; }
+.song-strokes { border-left: 1px solid var(--jam-line); padding-left: 18px; }
+.song-strokes strong {
+  display: block;
+  color: var(--jam-accent);
+  font: 700 1.43rem/1.55 system-ui, sans-serif;
+  word-spacing: .13em;
+  margin: 4px 0;
+}
+.playing-guide small, .song-changes { color: var(--jam-muted); font-size: .81rem; line-height: 1.6; }
+.song-changes summary { cursor: pointer; padding: 5px 0; }
+.song-changes p { margin: 3px 0; word-spacing: 3px; color: var(--text-primary); }
+.jam-cue .jam-hit { margin: 0; }
+@media (max-width: 660px) {
+  .playing-guide { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 0 14px; }
+  .song-strokes { border: 0; padding: 0; }
+  .song-strokes strong { margin: 0; line-height: 1.4; }
+  .song-chords { margin: 2px 0; }
+  .song-chords strong { font-size: 1rem; min-width: 35px; padding: 5px 7px; }
+  .guide-heading { min-height: 24px; }
+  .jam .jam-cue { flex-wrap: wrap; }
+  .jam .jam-cue .jam-hit { font-size: .78rem; }
+}
