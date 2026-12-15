@@ -46,12 +46,14 @@ import { CurriculumView } from './components/CurriculumView';
 import { TunerAndProgressView } from './components/TunerAndProgressView';
 import { ChordsAndCasioView } from './components/ChordsAndCasioView';
 import { SongPlaylistView } from './components/SongPlaylistView';
+import { PERSONAL_MEMORIES } from './music/gallery';
 import { assetUrl } from './utils/assetUrl';
 import {
   type NoteAttemptRecord,
   SessionSummaryModal,
 } from './components/SessionSummaryModal';
 import {
+  Images,
   Mic,
   MicOff,
   BookOpen,
@@ -166,14 +168,35 @@ export function App() {
 
   // Persistent student progress & date-wise practice diary
   const [progress, setProgress] = useState<StudentProgress>(() => loadProgress());
-  const [diary, setDiary] = useState<PracticeDiaryState>(() => loadPracticeDiary());
+  const [diary, setDiary] = useState<PracticeDiaryState>(() => {
+    const saved = loadPracticeDiary();
+    return saved.studentName === 'Young Maestro' ? { ...saved, studentName: 'Umang' } : saved;
+  });
+  const [photoIndex, setPhotoIndex] = useState(() => {
+    try {
+      const saved = localStorage.getItem('swaraguru_practice_photo');
+      return Math.max(0, PERSONAL_MEMORIES.findIndex(photo => photo.id === saved));
+    } catch {
+      return 0;
+    }
+  });
+  const photo = PERSONAL_MEMORIES[photoIndex];
+  function nextPhoto() {
+    const next = (photoIndex + 1) % PERSONAL_MEMORIES.length;
+    setPhotoIndex(next);
+    try {
+      localStorage.setItem('swaraguru_practice_photo', PERSONAL_MEMORIES[next].id);
+    } catch {
+      // The selection still works for this session.
+    }
+  }
   const [activeAvatarSrc, setActiveAvatarSrc] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('swaraguru_avatar_v1');
       if (saved) return saved.startsWith('/') ? assetUrl(saved) : saved;
-      return assetUrl('sketches/guitar-hero-sketch.jpg');
+      return PERSONAL_MEMORIES[0].src;
     } catch {
-      return assetUrl('sketches/guitar-hero-sketch.jpg');
+      return PERSONAL_MEMORIES[0].src;
     }
   });
   const [timerActive, setTimerActive] = useState(false);
@@ -662,6 +685,26 @@ export function App() {
 
   const targetInfo = targetMidi != null ? getSwaraInfo(targetMidi, saMidi) : null;
   const todaySeconds = getDayTotalSeconds(diary.days[getTodayKey()]);
+  const goalSeconds = Math.max(1, diary.dailyGoalMinutes * 60);
+  const reachedGoal = todaySeconds >= goalSeconds;
+  const stageArt = reachedGoal || streak >= 5
+    ? 'stage-rockstar'
+    : lesson.category === 'raga'
+    ? 'classical-raag'
+    : instrument === 'guitar' ? 'chord-master' : 'studio-jam';
+  const practiceTip = isDemoPlaying
+    ? 'Listen for the spaces between the notes.'
+    : currentStepMistakes.length
+    ? 'Take it slowly. Hear the note, then try it again.'
+    : streak >= 5
+    ? `${streak} notes in a row! Keep that steady beat.`
+    : reachedGoal
+    ? 'Daily goal reached! Finish with a song you love.'
+    : streak > 0
+    ? 'Good start! Keep the next note just as clear.'
+    : instrument === 'guitar'
+    ? 'Pick each string gently. Let every note ring.'
+    : 'Keep your hands relaxed and play one note at a time.';
   const dynamicCoachSketch =
     streak >= 3
       ? assetUrl('sketches/stage-rockstar-sketch.jpg')
@@ -927,6 +970,26 @@ export function App() {
         {activeTab === 'course' && <ChordCourse instrument={instrument} />}
         {activeTab === 'practice' && !showAllLessons && (
           <div className="practice-view">
+            <section className="riyaaz" aria-label="Daily practice">
+              <button type="button" className="riyaaz-photo" onClick={nextPhoto}
+                title="Show next photo" aria-label="Show next practice photo">
+                <img src={photo.src} alt={photo.title} data-photo={photo.id} />
+                <span><Images size={15} /> {photoIndex + 1}/{PERSONAL_MEMORIES.length}</span>
+              </button>
+              <div className="riyaaz-message">
+                <h2>{diary.studentName}’s <em>riyaaz</em></h2>
+                <p>{practiceTip}</p>
+                <button className="riyaaz-goal" onClick={() => setActiveTab('studio')}
+                  title="Open practice diary and daily goal">
+                  <span>{reachedGoal ? 'Goal reached' : 'Today'} · {formatDurationShort(todaySeconds)} / {diary.dailyGoalMinutes} min</span>
+                  <span className="riyaaz-bar" aria-hidden="true">
+                    <span style={{ width: Math.min(100, todaySeconds / goalSeconds * 100) + '%' }} />
+                  </span>
+                </button>
+              </div>
+              <img className="riyaaz-art" src={assetUrl(`sketches/${stageArt}-sketch.jpg`)} alt="" />
+            </section>
+
             {/* Compact Lesson Bar + Swara Sequence */}
             <section className="lesson-stage-card compact-card">
               <div className="practice-top-row">
