@@ -1,3 +1,4 @@
+import {Pair,shapes} from './MusicLab';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   progressionsInKey,
@@ -5,7 +6,7 @@ import {
   type ChordQualityId,
   getChordMidis,
   getChordNoteNames,
-  getGuitarChordDiagram,
+
 } from '../music/chords';
 import {
   CTX_CHORD_MODES,
@@ -33,7 +34,7 @@ interface ChordsAndCasioViewProps {
   saMidi: number;
 }
 
-const STRING_LABELS = ['E', 'A', 'D', 'G', 'B', 'e'];
+
 
 export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }) => {
   const [subTab, setSubTab] = useState<'chords' | 'ctx9000'>('chords');
@@ -66,14 +67,6 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
   const chordSymbol = `${rootName}${qDef.suffix}`;
   const noteNames = getChordNoteNames(rootIndex, quality);
   const keyboardMidis = getChordMidis(rootIndex, quality, 60); // C4 base
-  const guitarDiagram = getGuitarChordDiagram(rootIndex, quality);
-
-  // Convert guitar frets into actual sounding MIDI notes for realistic guitar strum!
-  const GUITAR_OPEN_LOW_TO_HIGH = [40, 45, 50, 55, 59, 64];
-  const guitarMidis = guitarDiagram.frets
-    .map((f, idx) => (f >= 0 ? GUITAR_OPEN_LOW_TO_HIGH[idx] + f : null))
-    .filter((m): m is number => m !== null);
-
   const playProgression = (progId: string) => {
     if (playingProgId === progId) {
       stopProg();
@@ -94,10 +87,8 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
         const midis = getChordMidis(ch.rootIndex, ch.quality, 48);
         soundEngine.playChord(midis, 'keyboard', 'block');
         const strumTimer = window.setTimeout(() => {
-          const gDiag = getGuitarChordDiagram(ch.rootIndex, ch.quality);
-          const gMidis = gDiag.frets
-            .map((f, sIdx) => (f >= 0 ? GUITAR_OPEN_LOW_TO_HIGH[sIdx] + f : null))
-            .filter((m): m is number => m !== null);
+          const symbol = WESTERN_NOTES[ch.rootIndex]+CHORD_QUALITIES.find(q=>q.id===ch.quality)!.suffix;
+          const gMidis = shapes(symbol)![0].notes;
           soundEngine.playChord(gMidis, 'guitar', 'strum');
         }, 420);
         progTimersRef.current.push(strumTimer);
@@ -179,6 +170,18 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
           {/* Root & Chord Quality Selectors */}
           <section className="studio-card">
             <div className="chord-picker-block">
+              <form style={{display:'flex',gap:8,flexWrap:'wrap'}} onSubmit={e=>{
+                e.preventDefault();
+                const field=e.currentTarget.elements.namedItem('symbol') as HTMLInputElement;
+                const name=field.value.trim().replace(/^./,c=>c.toUpperCase());
+                const note=shapes(name)?.[0].notes[0];
+                const q=CHORD_QUALITIES.find(q=>q.suffix===name.replace(/^[A-G][#♯b♭]?/,''));
+                if(!note||!q){field.setCustomValidity('Use a chord from the families below, such as Bb, F#m or Cmaj7.');field.reportValidity();return}
+                stopProg();setKeyIndex(note%12);setRootIndex(note%12);setQuality(q.id);
+              }}>
+                <input className="studio-text-input" style={{flex:'1 1 145px',minWidth:0}} name="symbol" placeholder="Try Am, B♭ or Cmaj7" aria-label="Chord symbol" onInput={e=>e.currentTarget.setCustomValidity('')}/>
+                <button className="btn-amber btn-sm">Show shapes</button>
+              </form>
               <div className="picker-label">1. Choose a key for chords and progressions</div>
               <div className="root-pills-grid">
                 {WESTERN_NOTES.map((note, idx) => {
@@ -236,114 +239,8 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
                     {chordSymbol} <span className="chord-hero-sub">{qDef.label}</span>
                   </h3>
                 </div>
-                <span className="meta-chip">{guitarDiagram.difficulty}</span>
               </div>
-
-              {/* SVG Guitar Chord Chart */}
-              <div className="guitar-chord-svg-wrap">
-                <svg viewBox="0 0 224 215" className="guitar-chord-svg" aria-label={`${chordSymbol} guitar chord chart`}>
-                  {/* Base fret number if > 1 */}
-                  {guitarDiagram.baseFret > 1 ? (
-                    <text x="6" y="57" fill="#F59E0B" fontSize="12" fontWeight="800">
-                      {guitarDiagram.baseFret}fr
-                    </text>
-                  ) : (
-                    <rect x="52" y="34" width="140" height="6" rx="2" fill="#F8FAFC" />
-                  )}
-
-                  {/* 5 Fret horizontal lines */}
-                  {[0, 1, 2, 3, 4, 5].map((r) => (
-                    <line
-                      key={r}
-                      x1="52"
-                      y1={38 + r * 30}
-                      x2="192"
-                      y2={38 + r * 30}
-                      stroke="#475569"
-                      strokeWidth={r === 0 ? 2 : 1.4}
-                    />
-                  ))}
-
-                  {/* 6 String vertical lines */}
-                  {[0, 1, 2, 3, 4, 5].map((s) => {
-                    const x = 52 + s * 28;
-                    const fretVal = guitarDiagram.frets[s];
-                    return (
-                      <g key={s}>
-                        <line
-                          x1={x}
-                          y1="38"
-                          x2={x}
-                          y2="188"
-                          stroke={s < 3 ? '#D4A373' : '#CBD5E1'}
-                          strokeWidth={2.5 - s * 0.22}
-                        />
-                        {/* X / O marker above nut */}
-                        {fretVal === -1 && (
-                          <text x={x} y="24" textAnchor="middle" fill="#F43F5E" fontSize="14" fontWeight="800">
-                            ✕
-                          </text>
-                        )}
-                        {fretVal === 0 && (
-                          <circle cx={x} cy="19" r="5.5" fill="none" stroke="#10B981" strokeWidth="2.2" />
-                        )}
-                        {/* String Name below */}
-                        <text x={x} y="206" textAnchor="middle" fill="#94A3B8" fontSize="11" fontWeight="700">
-                          {STRING_LABELS[s]}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Barre bar if present */}
-                  {guitarDiagram.barre && (
-                    <rect
-                      x={52 + guitarDiagram.barre.fromString * 28 - 9}
-                      y={38 + (guitarDiagram.barre.fret - guitarDiagram.baseFret) * 30 + 7}
-                      width={(guitarDiagram.barre.toString - guitarDiagram.barre.fromString) * 28 + 18}
-                      height="17"
-                      rx="8.5"
-                      fill="#6366F1"
-                      opacity="0.92"
-                    />
-                  )}
-
-                  {/* Finger Dots */}
-                  {guitarDiagram.frets.map((f, s) => {
-                    if (f <= 0) return null;
-                    const relFret = f - guitarDiagram.baseFret;
-                    if (relFret < 0 || relFret > 4) return null;
-                    const cx = 52 + s * 28;
-                    const cy = 38 + relFret * 30 + 15;
-                    const finger = guitarDiagram.fingers[s];
-                    return (
-                      <g key={s}>
-                        <circle cx={cx} cy={cy} r="10.5" fill="#F59E0B" stroke="#090D16" strokeWidth="1.8" />
-                        {finger > 0 && (
-                          <text x={cx} y={cy + 4} textAnchor="middle" fill="#090D16" fontSize="11" fontWeight="800">
-                            {finger}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-
-              <div className="chord-action-row">
-                <button
-                  className="btn-amber btn-sm"
-                  onClick={() => soundEngine.playChord(guitarMidis, 'guitar', 'strum')}
-                >
-                  <Volume2 size={15} /> Strum Guitar
-                </button>
-                <button
-                  className="btn-ghost btn-sm"
-                  onClick={() => soundEngine.playChord(guitarMidis, 'guitar', 'arpeggio')}
-                >
-                  Pluck String-by-String
-                </button>
-              </div>
+              <Pair name={chordSymbol}/>
             </section>
 
             {/* Right: Keyboard Chord Diagram + Indian Sargam Formula + Casio CT-X9000IN Tip */}
