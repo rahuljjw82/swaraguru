@@ -113,11 +113,98 @@ function Rhythm(){
  <button className="btn-amber btn-sm" onClick={()=>{const a=[...new Set([...done,id])];save(a);try{localStorage.sgRhythm=JSON.stringify(a)}catch{}choose((id+1)%lessons.length)}}>{id===15?'Finish course':'Complete & next →'}</button>
  </div></section>
 }
+// A short original teaching arrangement. Each two-digit code is string then fret.
+// First line carries the tune, second is the thumb, third adds quiet inner notes.
+export const songStudy=[
+ ['Am','10 -- -- -- 11 10 23 21','50 -- 42 -- 50 -- 42 --','-- 32 -- 21 -- 32 -- --','Let the high E ring while the thumb moves. Lift the index off string 2 to reach fret 1 on string 1.'],
+ ['G','20 21 23 -- 10 23 21 20','63 -- 40 -- 63 -- 40 --','-- -- -- 30 -- -- -- 30','Keep your ring finger on low E fret 3. Use your little finger for B fret 3. Let the open B ring at the end.'],
+ ['F','32 20 21 -- 23 21 20 32','43 -- 43 -- 43 -- 43 --','-- -- -- 32 -- -- -- --','Use a small F shape. Keep D string fret 3 under the ring finger. Reach B fret 3 with your little finger.'],
+ ['E','31 32 20 -- 20 -- -- --','60 -- 52 -- 60 -- 52 --','-- -- -- 31 -- 31 -- --','Use your index on string 3 fret 1, then reach fret 2 with another finger. Keep the low E soft.'],
+ ['Am','32 -- -- -- -- 20 21 23','50 -- 42 -- 50 -- -- --','-- 21 -- 10 -- -- -- --','Let the A settle. The last three notes lead back to bar 1. Keep them even when the loop restarts.']
+].map(([name,tune,bass,fill,hint])=>({name,tune:tune.split(' '),bass:bass.split(' '),fill:fill.split(' '),hint}));
+const stringNames=['e','B','G','D','A','E'];
+const fingers=['Ring','Middle','Index','Thumb','Thumb','Thumb'];
+const parts=['Melody','Thumb','Together','Full style'];
+const colors=['#ffd078','#64e5d4','#d2b5ff'];
+export function pickNotes(n:number,mode:number){
+ const b=songStudy[Math.floor(n/8)],j=n%8;
+ return [b.tune[j],b.bass[j],b.fill[j]].map((v,k)=>(mode===3||(mode===2?k<2:mode===k))?v:'--');
+}
+function pluck(n:number,mode:number,capo:number,bpm:number){
+ pickNotes(n,mode).forEach((v,i)=>{
+   if(v==='--')return;
+   soundEngine.playNote(tuning[6-Number(v[0])]+Number(v[1])+capo,'guitar',Math.min(1.5,(i===0?56:38)/bpm),[.44,.22,.14][i]);
+ });
+}
+export function Fingerstyle({embedded=false}:{embedded?:boolean}){
+ const [mode,layer]=useState(2),[pos,seek]=useState(0),[playing,run]=useState(false);
+ const [bpm,tempo]=useState(64),[one,repeat]=useState(false),[capo,setCapo]=useState(embedded?2:0);
+ const bar=Math.floor(pos/8),beat=pos%8,b=songStudy[bar];
+ const notes=pickNotes(pos,mode);
+ const [start,reset]=useState(0);
+ function jump(n:number,hear=true){run(false);seek(n);if(hear)pluck(n,mode,capo,bpm)}
+ useEffect(()=>{
+   if(!playing)return;
+   let n=start,timer=0,next=performance.now();
+   function advance(){
+     if(document.hidden){run(false);return}
+     seek(n);pluck(n,mode,capo,bpm);
+     n=one&&n%8===7?n-7:(n+1)%40;
+     next+=30000/bpm;
+     timer=window.setTimeout(advance,Math.max(12,next-performance.now()));
+   }
+   advance();return()=>clearTimeout(timer)
+ },[playing,start,mode,capo,bpm,one]);
+ const counts=['1','&','2','&','3','&','4','&'];
+ const button=(active:boolean)=>({background:active?'#ffcc71':'#292c47',color:active?'#21152a':'#fbf7ff',border:'1px solid '+(active?'#ffcc71':'#474967'),borderRadius:10,fontSize:14,fontWeight:700,padding:'9px 6px',minHeight:42,cursor:'pointer'});
+ return <section className="studio-card" style={{background:'linear-gradient(135deg,#302044,#14192f 48%,#101624)',color:'white',maxWidth:810,margin:'12px auto',lineHeight:1.45,padding:'clamp(10px,2vw,22px)'}}>
+ <div style={{color:colors[1],fontSize:12,fontWeight:800,letterSpacing:1.4}}>FINGERSTYLE · SONG STUDY</div>
+ <h2 style={{fontSize:25,margin:'4px 0'}}>Gulabi Aankhen</h2>
+ <div style={{fontSize:14,color:'#e0dff2',marginBottom:12}}>A simplified five-bar study inspired by Edward Ong’s cover. {embedded?'Pause the video before playing the exercise.':<a style={{color:colors[0]}} target="_blank" rel="noreferrer" href="https://youtu.be/mzelalrFNRk">Watch his performance ↗</a>}</div>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(112px,1fr))',gap:6}}>
+ {parts.map((p,i)=><button key={p} style={button(mode===i)} aria-pressed={mode===i} onClick={()=>{run(false);layer(i);seek(bar*8)}}>{i+1}. {p}</button>)}
+ </div>
+ <p style={{margin:'10px 0',fontSize:14}}>{['Pick out the tune alone. Hum it once, then play it on the three thin strings.','Count 1 2 3 4. Your thumb plays a low note on each number. Keep the gaps quiet.','Pinch both strings at once when two numbers line up. Let the melody sound louder than the bass.','Add the purple notes softly between the bass and melody. Keep the pulse steady when the melody pauses.'][mode]}</p>
+ <div style={{display:'flex',gap:5}}>{songStudy.map((v,i)=><button key={i} aria-label={'Bar '+(i+1)+' '+v.name} style={{...button(i===bar),flex:1}} onClick={()=>jump(8*i,false)}>{i+1} · {v.name}</button>)}</div>
+ <div style={{display:'flex',background:'#0b1020',borderRadius:12,padding:'6px 3px',margin:'9px 0'}}>
+ <div style={{width:19,textAlign:'center',color:'#b5bcd5',fontSize:13,paddingTop:24}}>{stringNames.map(s=><div style={{height:23,lineHeight:'23px'}} key={s}>{s}</div>)}</div>
+ {counts.map((count,j)=>{
+ const set=pickNotes(bar*8+j,mode);
+ return <button key={j} aria-label={'Step '+(j+1)+' '+set.filter(v=>v!=='--').map(v=>'string '+v[0]+' fret '+v[1]).join(' ')} style={{minWidth:0,flex:1,border:'none',padding:0,cursor:'pointer',color:'white',background:j===beat?'#493557':'transparent',borderRadius:6,boxShadow:j===beat?'inset 0 0 0 1px #ffce79':'none'}} onClick={()=>jump(bar*8+j)}>
+ <div style={{height:24,lineHeight:'24px',color:j===beat?colors[0]:'#bbc3dd'}}>{count}</div>
+ {stringNames.map((s,i)=>{
+ const k=set.findIndex(v=>Number(v[0])===i+1);
+ return <div key={s} style={{height:23,background:'linear-gradient(transparent 47%,#484f68 47% 53%,transparent 53%)'}}>
+ {k>=0&&<b style={{background:colors[k],borderRadius:6,display:'inline-block',width:21,color:'#131421',fontSize:15,lineHeight:'21px'}}>{set[k][1]}</b>}</div>
+ })}
+ </button>
+ })}
+ </div>
+ <div style={{display:'flex',gap:10,fontSize:13,flexWrap:'wrap'}}>{['Tune','Bass','Fill'].map((s,i)=><b key={s} style={{color:colors[i]}}>● {s}</b>)}<span>0 = open</span></div>
+ <div style={{minHeight:49,margin:'8px 0',fontSize:15}}>{notes.every(v=>v==='--')?'Let the notes ring.':notes.map((v,i)=>v==='--'?null:<div key={v} style={{color:colors[i]}}>{fingers[+v[0]-1]} · String {v[0]} ({stringNames[+v[0]-1]}) · {v[1]==='0'?'Open':'Fret '+v[1]}</div>)}</div>
+ <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+ <button style={{...button(true),flex:1}} onClick={()=>{reset(pos);run(!playing)}}>{playing?'Ⅱ Pause':'▶ Play'}</button>
+ <button style={button(false)} onClick={()=>jump(one&&beat===7?bar*8:(pos+1)%40)}>Step →</button>
+ <button style={button(false)} onClick={()=>jump(one?bar*8:0,false)}>Restart</button>
+ </div>
+ <div style={{display:'flex',gap:8,alignItems:'center',margin:'12px 0',flexWrap:'wrap'}}>
+ <input aria-label="Fingerstyle tempo" value={bpm} type="range" min="35" max="120" style={{minWidth:80,flex:1,accentColor:colors[1]}} onChange={e=>{reset(pos);tempo(+e.target.value)}}/>{bpm} BPM
+ <button style={button(one)} aria-pressed={one} onClick={()=>{reset(pos);repeat(!one)}}>{one?'↻ Bar '+(bar+1):'↻ All bars'}</button>
+ </div>
+ <div style={{color:'#e0dff2',fontSize:14}}>Tap a column to hear it. The thin string is at the top. Read frets from the capo when fitted.</div>
+ <div style={{display:'flex',gap:6,margin:'10px 0'}}>{[0,2].map(n=><button key={n} style={button(n===capo)} onClick={()=>{run(false);setCapo(n)}}>{n?'Capo 2 · Bm':'No capo · Am'}</button>)}</div>
+ <div style={{borderLeft:'3px solid #71ddce',paddingLeft:10,fontSize:15}}><b>Bar {bar+1} · {b.name} shape</b><br/>{b.hint}</div>
+ <details style={{marginTop:12}}><summary style={{color:colors[0],cursor:'pointer'}}>Advanced challenge · make the guitar sing</summary>
+ <p>Loop bar 1. Pluck fret 1 on the thin E string. On the next &amp;, pull your fretting finger slightly sideways and off so open E rings without another pick. Keep the thumb on beat 4.</p>
+ <p>In bar 2, hammer from open B to fret 1 by bringing your fingertip down firmly. Then play fret 3. Keep the time exactly as shown. These ornaments are for you to add to the plain demo.</p>
+ <p>Play all five bars three times without stopping. Raise the speed by 5 BPM only if you can still hear the melody over the bass.</p></details>
+ </section>
+}
 export function Courses({children}:{children:React.ReactNode}){
- const [rhythm,set]=useState(true);
- return <><div className="seg-group" style={{margin:'0 auto 14px',display:'flex',width:'fit-content'}}>
- {['Melodic rhythm','Chord course'].map((label,i)=><button key={label} className={'seg-btn '+(rhythm===(i===0)?'active':'')} onClick={()=>set(i===0)}>{label}</button>)}</div>
- {rhythm?<Rhythm/>:children}</>
+ const [page,set]=useState(0);
+ return <><div className="seg-group" style={{margin:'0 auto 12px',display:'flex',width:'fit-content',flexWrap:'wrap'}}>
+ {['Fingerstyle','Rhythm','Chords'].map((label,i)=><button key={label} className={'seg-btn '+(page===i?'active':'')} onClick={()=>set(i)}>{label}</button>)}</div>
+ {page===0?<Fingerstyle/>:page===1?<Rhythm/>:children}</>
 }
 
 import {findChanges} from '../music/songHarmony';
