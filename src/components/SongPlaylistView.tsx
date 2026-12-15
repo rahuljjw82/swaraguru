@@ -1,4 +1,4 @@
-import {SongShapes,VideoListener} from './MusicLab';
+import {SongShapes,VideoListener,Fingerstyle} from './MusicLab';
 import { getVideoSong, matchPreview, readSongTags, splitSongName, youtubeId, type SongIdentity } from '../music/identifySong';
 import { suggestRhythm } from '../music/casioCtx9000';
 import { analyseRecording, type ChordCue } from '../music/songHarmony';
@@ -243,6 +243,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   // Embedded Full-Length YouTube Player (solves the 30-second iTunes preview cap!)
   const [ytInput, setYtInput] = useState('');
   const [ytVideoId, setYtVideoId] = useState<string | null>(null);
+  const cover = ytVideoId === 'mzelalrFNRk';
   const [videoSong, setVideoSong] = useState<SongIdentity | null>(null);
   const [reference, setReference] = useState<OnlineTrackResult | null>(null);
   const [identifying, setIdentifying] = useState(false);
@@ -340,6 +341,11 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
 
   useEffect(() => {
     if (!ytVideoId) return;
+    if (cover) {
+      setVideoSong({title:'Gulabi Aankhen',artist:'Edward Ong · Fingerstyle cover'});
+      setIdentifying(false);
+      return;
+    }
     const controller = new AbortController();
     let current = true;
     const timer = window.setTimeout(() => controller.abort(), 10000);
@@ -360,17 +366,17 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [ytVideoId]);
+  }, [ytVideoId,cover]);
 
   useEffect(() => {
     setReference(null);
-    if (!ytVideoId || !videoSong) return;
+    if (!ytVideoId || !videoSong || cover) return;
     const controller = new AbortController();
     matchPreview(videoSong, controller.signal).then(track => {
       if (track && !controller.signal.aborted) setReference(track);
     }).catch(() => {});
     return () => controller.abort();
-  }, [ytVideoId, videoSong]);
+  }, [ytVideoId, videoSong, cover]);
 
   useEffect(() => {
     if (!selectedLocal) return;
@@ -396,7 +402,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   useEffect(() => {
     let current = true;
     setFetchedLyrics(null);
-    const allowLookup = songTitle && !selectedLocal?.video;
+    const allowLookup = songTitle && !cover && !selectedLocal?.video;
     setLyricsLoading(Boolean(allowLookup));
     if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
     if (allowLookup) {
@@ -407,7 +413,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
       });
     }
     return () => { current = false; };
-  }, [songTitle, songArtist, selectedLocal?.video]);
+  }, [songTitle, songArtist, selectedLocal?.video,cover]);
 
   const activePlayingNow = sourceMode === 'inbuilt' ? isPlaying : audioPlaying || Boolean(ytVideoId);
   const activeTitleNow =
@@ -1066,7 +1072,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                   : songArtist || (sourceMode === 'local' ? 'Local file' : '')}
               </div>
             </div>
-            {rhythm && (
+            {rhythm && !cover && (
               <div className="jam-preset">
                 <span>CT-X9000IN · {sourceMode === 'inbuilt' ? 'Rhythm' : 'Suggested rhythm'}</span>
                 <strong>{rhythm}</strong>
@@ -1110,7 +1116,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                 </div>
               </div>
 
-              {ytVideoId && !identifying && (
+              {ytVideoId && !cover && !identifying && (
                 <div>
                   <button type="button" className="mini-chip-btn" onClick={() => setEditName(v => !v)}>
                     {videoSong ? 'Correct song' : 'Enter song name'}
@@ -1156,7 +1162,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
           {ytVideoId ? (
             <div className="yt-embed-wrap">
               <iframe
-                src={`https://www.youtube-nocookie.com/embed/${ytVideoId}?autoplay=1&rel=0`}
+                src={`https://www.youtube-nocookie.com/embed/${ytVideoId}?autoplay=${cover?0:1}&rel=0`}
                 title="Full Song Player"
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen
@@ -1309,7 +1315,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </label>
             </div>
           )}
-          {(builtIn || songTitle || ytVideoId) && (
+          {cover ? <Fingerstyle embedded/> : (builtIn || songTitle || ytVideoId) && (
             <section className="playing-guide" aria-label="Song chords and strumming">
               <div className="chord-set">
                 <div className="guide-heading">
@@ -1347,7 +1353,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
             </section>
           )}
           {ytVideoId && <VideoListener key={ytVideoId}/>}
-          <div className="jam-stage">
+          {!cover && <div className="jam-stage">
             <div className="jam-cue">
               <span>{builtIn ? 'Now' : now ? 'Now ≈' : snowman ? 'Key' : 'Your Sa'}</span>
               <strong>{now || (snowman ? 'D♭' : WESTERN_NOTES[saShift])}</strong>
@@ -1451,7 +1457,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
             )}
           </div>
         </section>
-          </div>
+          </div>}
           {/* Live Swara Note Strip for Inbuilt Songs */}
           {sourceMode === 'inbuilt' && (
             <div className="swara-track-wrap compact">
