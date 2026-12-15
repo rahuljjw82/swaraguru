@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   GUITAR_STRINGS,
   WESTERN_NOTES,
@@ -37,6 +37,19 @@ export const GuitarFretboard: React.FC<GuitarFretboardProps> = ({
   const [pluckedString, setPluckedString] = useState<number | null>(null);
 
   const recommendedPos = targetMidi != null ? getRecommendedGuitarPosition(targetMidi) : null;
+  const board = useRef<HTMLDivElement>(null);
+  const focusFret = recommendedPos?.fret;
+  useEffect(() => {
+    const panel = board.current;
+    const marker = panel?.querySelector<SVGRectElement>('[data-guide] rect');
+    if (!panel || !marker) return;
+    const target = marker.getBoundingClientRect();
+    const view = panel.getBoundingClientRect();
+    if (target.left < view.left || target.right > view.right) {
+      panel.scrollLeft += target.left - view.left - (view.width - target.width) / 2;
+    }
+  }, [focusFret, demoMidi]);
+
   const altTargetPositions = targetMidi != null ? getAllGuitarPositions(targetMidi, NUM_FRETS) : [];
   const detectedPositions = detectedMidi != null ? getAllGuitarPositions(detectedMidi, NUM_FRETS) : [];
 
@@ -115,7 +128,7 @@ export const GuitarFretboard: React.FC<GuitarFretboardProps> = ({
         )}
       </div>
 
-      <div className="fretboard-scroll">
+      <div className="fretboard-scroll" ref={board}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="guitar-svg"
@@ -296,6 +309,7 @@ export const GuitarFretboard: React.FC<GuitarFretboardProps> = ({
               return (
                 <g
                   key={`${sIdx}-${fret}`}
+                  data-guide={(demoMidi != null ? isDemo : isPrimaryTarget) || undefined}
                   className="fret-hit-group"
                   onClick={() => handlePluck(midi, sIdx)}
                   style={{ cursor: 'pointer' }}
