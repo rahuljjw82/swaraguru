@@ -1,4 +1,5 @@
 import { suggestRhythm } from '../music/casioCtx9000';
+import { analyseRecording, type ChordCue } from '../music/songHarmony';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SONG_PLAYLIST,
@@ -88,9 +89,55 @@ function titleKey(title: string) {
 
 const catalogRhythms = new Map(ALL_INBUILT_SONGS.map(song => [titleKey(song.title), song.ctx9000Rhythm]));
 
-function trackRhythm(title: string, genre = '') {
+function isSnowman(title: string, artist = '') {
+  return !/remix|slowed|sped up|cover|live version/i.test(title) &&
+    ((titleKey(title) === 'snowman' && titleKey(artist) === 'sia') ||
+      (!artist && /^(sia snowman|snowman sia)$/.test(titleKey(title))));
+}
+
+function trackRhythm(title: string, genre = '', artist = '') {
+  if (isSnowman(title, artist)) return '#077 Waltz 1';
   return catalogRhythms.get(titleKey(title)) ?? suggestRhythm(title + ' ' + genre);
 }
+const snowmanChords = ['C#', 'D#m', 'G#', 'A#m', 'F7', 'F#'];
+const concertNames = ['D♭', 'E♭m', 'A♭', 'B♭m', 'F7', 'G♭'];
+const capoShapes = ['C', 'Dm', 'G', 'Am', 'E7', 'F'];
+
+function strummingGuide(style: string) {
+  if (/waltz|3\/4/i.test(style)) return { strokes: '↓ · ↓ ↑ ↓ ↑', count: '1 & 2 & 3 &' };
+  if (/6\/8|dadra|3\/8/i.test(style)) return { strokes: '↓ · ↑ ↓ · ↑', count: '1 2 3 4 5 6' };
+  if (/rupak|3\+2\+2/i.test(style)) return { strokes: '↓ · ↑ ↓ ↑ ↓ ↑', count: '1 2 3 4 5 6 7' };
+  if (/deepchandi/i.test(style)) return { strokes: '↓ · · ↓ · ↓ ↑ ↓ · · ↓ · ↓ ↑', count: '3 + 4 + 3 + 4' };
+  if (/^[DU][DU ·]+/.test(style)) {
+    return { strokes: style.replace(/\bD\b/g, '↓').replace(/\bU\b/g, '↑'), count: '' };
+  }
+  if (/reggae/i.test(style)) return { strokes: '· ↑ · ↑ · ↑ · ↑', count: '1 & 2 & 3 & 4 &' };
+  if (/rock|downstroke|march/i.test(style)) return { strokes: '↓ · ↓ · ↓ · ↓ ·', count: '1 & 2 & 3 & 4 &' };
+  if (/slow|ballad|acoustic|gentle|folk/i.test(style)) return { strokes: '↓ · ↓ ↑ ↓ · ↓ ↑', count: '1 & 2 & 3 & 4 &' };
+  return { strokes: '↓ · ↓ ↑ · ↑ ↓ ↑', count: '1 & 2 & 3 & 4 &' };
+}
+
+function useAudioChords(url: string | undefined) {
+  const [result, setResult] = useState<{ url: string; cues: ChordCue[] } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 30000);
+    analyseRecording(url, controller.signal)
+      .then(cues => { if (!controller.signal.aborted) setResult({ url, cues }); })
+      .catch(() => { if (!controller.signal.aborted) setResult({ url, cues: [] }); })
+      .finally(() => window.clearTimeout(timeout));
+    const handleTimeout = () => setResult({ url, cues: [] });
+    controller.signal.addEventListener('abort', handleTimeout);
+    return () => {
+      controller.signal.removeEventListener('abort', handleTimeout);
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [url]);
+  return url && result?.url === url ? result.cues : undefined;
+}
+
 const FAV_STORAGE_KEY = 'swaraguru_fav_songs_v1';
 
 const GENRES: (SongGenre | 'All')[] = [
@@ -289,7 +336,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   const rhythm = sourceMode === 'inbuilt'
     ? selectedSong.ctx9000Rhythm
     : sourceMode === 'online'
-    ? selectedOnline && !ytVideoId && trackRhythm(selectedOnline.title, selectedOnline.genre)
+    ? selectedOnline && !ytVideoId && trackRhythm(selectedOnline.title, selectedOnline.genre, selectedOnline.artist)
     : selectedLocal && trackRhythm(selectedLocal.title);
 
   const activePlayingNow = sourceMode === 'inbuilt' ? isPlaying : audioPlaying || Boolean(ytVideoId);
@@ -449,6 +496,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     setIsPlaying(false);
     setSourceMode('online');
     setSelectedOnline(track);
+    setAudioCurrentTime(0);
     setYtVideoId(null);
     setLoopA(null);
     setLoopB(null);
@@ -508,6 +556,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     setYtVideoId(null);
     setSourceMode('local');
     setSelectedLocal(track);
+    setAudioCurrentTime(0);
     setLoopA(null);
     setLoopB(null);
     setFetchedLyrics(null);
@@ -605,6 +654,35 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     (selectedSong.chordsSummary[1] ? transposeLabel(selectedSong.chordsSummary[1]) : null);
   const livePlayedInfo = reading ? getSwaraInfo(reading.midi, saMidi) : null;
 
+  const builtIn = sourceMode === 'inbuilt';
+  const songTitle = sourceMode === 'online' ? selectedOnline?.title : selectedLocal?.title;
+  const snowman = !builtIn && !!songTitle && isSnowman(songTitle, sourceMode === 'online' ? selectedOnline?.artist : '');
+  const match = useMemo(() => songTitle && !builtIn
+    ? ALL_INBUILT_SONGS.find(song => titleKey(song.title) === titleKey(songTitle))
+    : undefined, [songTitle, builtIn]);
+  const recording = builtIn || ytVideoId ? undefined
+    : sourceMode === 'online' ? selectedOnline?.previewUrl : selectedLocal?.url;
+  const cues = useAudioChords(recording);
+  const [capo, setCapo] = useState(false);
+  const atTime = cues?.findIndex(cue => cue.time > audioCurrentTime) ?? 0;
+  const cueIndex = atTime === -1 ? (cues?.length ?? 0) - 1 : atTime - 1;
+  const detected = useMemo(() => [...new Set(cues?.map(cue => cue.name))], [cues]);
+  const guideChords = builtIn ? selectedSong.chordsSummary.map(transposeLabel)
+    : snowman ? snowmanChords : detected.length ? detected
+    : match ? match.chordsSummary : ['C', 'G', 'Am', 'F'].map(transposeLabel);
+  const displayChord = (name: string) => {
+    if (!snowman) return name;
+    const index = snowmanChords.indexOf(name === 'F' ? 'F7' : name);
+    return (capo ? capoShapes : concertNames)[index] ?? '';
+  };
+  const now = builtIn ? activeChord : displayChord(cues?.[cueIndex]?.name ?? '');
+  const upcoming = builtIn ? nextChord : displayChord(cues?.[cueIndex + 1]?.name ?? '');
+  const style = builtIn ? selectedSong.guitarStrum : match?.guitarStrum ?? '';
+  const pattern = strummingGuide(/^[DU][DU ·]+/.test(style) ? style : style + ' ' + (rhythm || ''));
+  const guideLabel = builtIn ? 'Chords' : snowman ? 'Snowman · D♭ major'
+    : detected.length ? 'Estimated chords' : match ? 'Library arrangement'
+    : recording && !cues ? 'Listening… · practice idea' : 'Practice idea in ' + WESTERN_NOTES[saShift];
+
   const synced = sourceMode !== 'inbuilt' && !!fetchedLyrics?.synced.length && !ytVideoId;
   const currentStep = stepEvent?.stepIndex ?? 0;
 
@@ -624,6 +702,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     if (mode === sourceMode) return;
     backingTrackEngine.stop();
     setIsPlaying(false);
+    setStepEvent(null);
     audioRef.current?.pause();
     audioRef.current?.removeAttribute('src');
     setAudioPlaying(false);
@@ -846,7 +925,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                           <div className="playlist-item-info">
                             <div className="playlist-item-title">{tr.title}</div>
                             <div className="playlist-item-meta">{tr.artist}</div>
-                            <div className="song-rhythm">Try {trackRhythm(tr.title, tr.genre)}</div>
+                            <div className="song-rhythm">Try {trackRhythm(tr.title, tr.genre, tr.artist)}</div>
                           </div>
                         </div>
                       );
@@ -911,7 +990,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               <div className="jam-preset">
                 <span>CT-X9000IN · {sourceMode === 'inbuilt' ? 'Rhythm' : 'Suggested rhythm'}</span>
                 <strong>{rhythm}</strong>
-                {sourceMode !== 'inbuilt' && <small>Estimated from title or style</small>}
+                {!builtIn && <small>{snowman ? '3/4 · 105 BPM' : 'Estimated from title or style'}</small>}
               </div>
             )}
           </div>
@@ -922,7 +1001,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                 <span className="full-song-note">
                   {ytVideoId
                     ? '✓ Playing FULL song right here!'
-                    : 'Free preview is 30s — play the FULL 5-min song here via YouTube or MP3:'}
+                    : 'Song preview'}
                 </span>
                 <div className="full-song-btns">
                   {selectedOnline && (
@@ -1125,25 +1204,49 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </label>
             </div>
           )}
-          {sourceMode === 'inbuilt' && (
-            <div className="jam-progression">
-              <span>Chords</span>
-              <strong>{selectedSong.chordsSummary.map(transposeLabel).join('  ·  ')}</strong>
-              {livePlayedInfo && (
-                <span className="jam-hit">
-                  {syncStatus === 'exact' ? <CheckCircle2 size={16}/> : <Sparkles size={16}/>}
-                  {livePlayedInfo.formattedDisplay} ({livePlayedInfo.western})
-                </span>
-              )}
-              {syncHits > 0 && <span>{syncHits} hits</span>}
-            </div>
+          {(builtIn || songTitle || ytVideoId) && (
+            <section className="playing-guide" aria-label="Song chords and strumming">
+              <div className="chord-set">
+                <div className="guide-heading">
+                  <span>{guideLabel}</span>
+                  {snowman && (
+                    <button className="mini-chip-btn" aria-pressed={capo} onClick={() => setCapo(value => !value)}>
+                      {capo ? 'Capo 1 · show original' : 'Try capo 1'}
+                    </button>
+                  )}
+                </div>
+                <div className="song-chords">
+                  {guideChords.map((ch, i) => (
+                    <strong key={i} className={now === displayChord(ch) ? 'sounding' : ''}>{displayChord(ch)}</strong>
+                  ))}
+                </div>
+                {snowman && (
+                  <details className="song-changes">
+                    <summary>{capo ? 'Capo 1' : 'No capo'} · Verse &amp; chorus</summary>
+                    <p>Verse · {capo ? 'C Dm G C · Am Dm G C' : 'D♭ E♭m A♭ D♭ · B♭m E♭m A♭ D♭'}</p>
+                    <p>Chorus · {capo ? 'E7 Am G C · E7 Am F G' : 'F7 B♭m A♭ D♭ · F7 B♭m G♭ A♭'}</p>
+                  </details>
+                )}
+                {!builtIn && !snowman && !match && !detected.length && !!cues &&
+                  <small>Audio unclear or unavailable. Try this loop with your chosen Sa.</small>}
+              </div>
+              <div className="song-strokes">
+                <div className="guide-heading">Guitar · suggested strum</div>
+                <strong>{pattern.strokes}</strong>
+                <small>{pattern.count && pattern.count + '  ·  '}↓ Down　↑ Up　· Skip</small>
+              </div>
+            </section>
           )}
           <div className="jam-stage">
             <div className="jam-cue">
-              <span>{sourceMode === 'inbuilt' ? 'Now' : 'Sa'}</span>
-              <strong>{sourceMode === 'inbuilt' ? activeChord : WESTERN_NOTES[saShift]}</strong>
-              {sourceMode === 'inbuilt' && <span>Next <b>{nextChord || 'End'}</b></span>}
-              {sourceMode !== 'inbuilt' && livePlayedInfo && <span>{livePlayedInfo.formattedDisplay}</span>}
+              <span>{builtIn ? 'Now' : now ? 'Now ≈' : snowman ? 'Key' : 'Sa'}</span>
+              <strong>{now || (snowman ? 'D♭' : WESTERN_NOTES[saShift])}</strong>
+              {(builtIn || upcoming) && <span>Next <b>{upcoming || 'End'}</b></span>}
+              {livePlayedInfo && <span className="jam-hit">
+                {syncStatus === 'exact' ? <CheckCircle2 size={16}/> : <Sparkles size={16}/>}
+                {livePlayedInfo.formattedDisplay} ({livePlayedInfo.western})
+              </span>}
+              {builtIn && syncHits > 0 && <span>{syncHits} hits</span>}
             </div>
             <section className="jam-lyrics">
               <div className="karaoke-stage-head">
@@ -1282,8 +1385,8 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
           )}
           {sourceMode === 'inbuilt' && (
             <details className="jam-tips">
-              <summary>Guitar strum &amp; keyboard tone</summary>
-              <p>Strum · {selectedSong.guitarStrum}</p>
+              <summary>Playing style &amp; keyboard tone</summary>
+              <p>Style · {selectedSong.guitarStrum}</p>
               <p>Tone · {selectedSong.ctx9000Tone}</p>
             </details>
           )}
