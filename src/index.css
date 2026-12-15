@@ -5415,3 +5415,122 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .jam .jam-cue { flex-wrap: wrap; }
   .jam .jam-cue .jam-hit { font-size: .78rem; }
 }
+
+/* Personal practice header */
+.riyaaz {
+  --stage: #211a49;
+  display: grid;
+  grid-template-columns: clamp(120px, 13vw, 172px) minmax(0, 1fr) minmax(220px, 28%);
+  align-items: stretch;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 8% 110%, #c638694f, transparent 63%),
+    linear-gradient(105deg, #763158, var(--stage) 53%);
+  border: 1px solid #bd96ff52;
+  color: #fff;
+}
+[data-theme='keyboard-ctx'] .riyaaz, [data-theme='emerald-raag'] .riyaaz {
+  --stage: #112751;
+  background: linear-gradient(110deg, #116467, var(--stage) 55%);
+}
+.riyaaz-photo {
+  position: relative;
+  min-height: 130px;
+  padding: 0;
+  border: 0;
+  border-right: 3px solid #ffce70;
+  cursor: pointer;
+  background: #16203c;
+  color: white;
+}
+.riyaaz-photo img, .riyaaz-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+.riyaaz-photo img { object-position: center 45%; }
+.riyaaz-photo [data-photo='home-sunburst'] { object-position: center 30%; }
+.riyaaz-photo [data-photo='astro-rock'] { object-position: center 34%; }
+.riyaaz-photo [data-photo='shop-blue-sit'] { object-position: right center; }
+.riyaaz-photo span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  background: #0b1024cf;
+  border-radius: 20px;
+  font-size: .74rem;
+  font-weight: 700;
+  padding: 5px 9px;
+}
+.riyaaz-art {
+  grid-column: 3;
+  grid-row: 1;
+  object-position: center 40%;
+  mask-image: linear-gradient(to right, transparent, #000 30%);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 30%);
+}
+.riyaaz-message { grid-column: 2; min-width: 0; padding: 17px 12px 12px clamp(16px, 2.5vw, 36px); align-self: center; }
+.riyaaz-message h2 {
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  color: white;
+  margin: 0;
+}
+.riyaaz-message em { color: #ffd178; font-style: normal; }
+.riyaaz-message p { font-size: .96rem; line-height: 1.45; color: #f3ecff; margin: 6px 0 3px; }
+.riyaaz-goal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  width: 100%;
+  max-width: 420px;
+  align-items: center;
+  background: transparent;
+  color: #fff;
+  padding: 6px 0;
+  border: 0;
+  cursor: pointer;
+  min-height: 38px;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.riyaaz-bar { flex: 1 1 92px; height: 7px; background: #ffffff34; border-radius: 10px; overflow: hidden; }
+.riyaaz-bar > span { display: block; height: 100%; background: linear-gradient(90deg,#ffad55,#ffe29c); border-radius: inherit; }
+.riyaaz-photo:focus-visible { outline-offset: -4px; }
+.app-shell .today-timer-pill { padding: 4px 11px 4px 5px; }
+.app-shell .timer-mini-avatar { display: block; width: 34px; height: 34px; object-position: center 24%; }
+.app-shell .today-timer-pill .timer-dot { display: none; }
+@media (max-width: 790px) {
+  .riyaaz { grid-template-columns: 104px minmax(0, 1fr); border-radius: 15px; }
+  .riyaaz-message { padding: 12px 14px 8px; }
+  .riyaaz-message h2 { font-size: 1.32rem; }
+  .riyaaz-message p { font-size: .83rem; line-height: 1.35; }
+  .riyaaz-photo { min-height: 106px; }
+  .riyaaz-art { display: none; }
+  .riyaaz-goal { font-size: .76rem; }
+  .app-shell .timer-mini-avatar { width: 28px; height: 28px; }
+}
+@media (max-width: 480px) {
+  .riyaaz { grid-template-columns: 26% minmax(0, 1fr); }
+  .riyaaz-message { padding: 10px 12px 7px; }
+  .riyaaz-message h2 { font-size: 1.16rem; }
+  .riyaaz-message p { font-size: .8rem; margin: 4px 0 0; }
+  .riyaaz-bar { flex-basis: 100%; height: 5px; }
+  .riyaaz-photo span { left: 5px; bottom: 5px; padding: 4px 6px; font-size: .68rem; }
+  .today-timer-pill svg { display: none; }
+}
+@media (max-width: 380px) {
+  .app-shell .header-right .today-timer-pill { display: inline-flex; padding: 2px; }
+  .today-timer-pill span { display: none; }
+  .app-shell .header-inner { gap: 4px; padding-inline: 7px; }
+}
