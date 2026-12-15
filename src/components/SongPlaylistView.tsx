@@ -1,3 +1,4 @@
+import { getVideoSong, matchPreview, readSongTags, splitSongName, youtubeId, type SongIdentity } from '../music/identifySong';
 import { suggestRhythm } from '../music/casioCtx9000';
 import { analyseRecording, type ChordCue } from '../music/songHarmony';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -72,9 +73,10 @@ interface SongPlaylistViewProps {
 type SourceMode = 'inbuilt' | 'online' | 'local';
 type LangFilter = 'All' | 'Hindi' | 'English' | 'Favorites';
 
-interface LocalMp3Track {
+interface LocalTrack extends SongIdentity {
+  video: boolean;
+  file: File;
   id: string;
-  title: string;
   url: string;
 }
 
@@ -173,18 +175,6 @@ function fmtTime(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function extractYouTubeId(input: string): string | null {
-  const trimmed = input.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
-  ];
-  for (const re of patterns) {
-    const m = trimmed.match(re);
-    if (m) return m[1];
-  }
-  return null;
-}
 
 export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   saMidi,
@@ -245,6 +235,11 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   // Embedded Full-Length YouTube Player (solves the 30-second iTunes preview cap!)
   const [ytInput, setYtInput] = useState('');
   const [ytVideoId, setYtVideoId] = useState<string | null>(null);
+  const [videoSong, setVideoSong] = useState<SongIdentity | null>(null);
+  const [reference, setReference] = useState<OnlineTrackResult | null>(null);
+  const [identifying, setIdentifying] = useState(false);
+  const [editName, setEditName] = useState(false);
+  const [ytError, setYtError] = useState('');
   const [showYtBox, setShowYtBox] = useState(false);
 
   // Lyrics Teleprompter controls (Font size + hands-free auto-scroll!)
@@ -255,12 +250,13 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   const activeLyricLineRef = useRef<HTMLParagraphElement | null>(null);
 
   // Local MP3 Queue state
-  const [localTracks, setLocalTracks] = useState<LocalMp3Track[]>([]);
-  const [selectedLocal, setSelectedLocal] = useState<LocalMp3Track | null>(null);
+  const [localTracks, setLocalTracks] = useState<LocalTrack[]>([]);
+  const [selectedLocal, setSelectedLocal] = useState<LocalTrack | null>(null);
+  const objectUrls = useRef(new Set<string>());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Unified HTML5 Audio engine for Online Previews + Full-Length Local MP3s
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = useRef<HTMLVideoElement | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
@@ -328,24 +324,85 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   useEffect(() => {
     return () => {
       backingTrackEngine.stop();
-      localTracks.forEach((t) => URL.revokeObjectURL(t.url));
+      objectUrls.current.forEach(url => URL.revokeObjectURL(url));
+      objectUrls.current.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const rhythm = sourceMode === 'inbuilt'
-    ? selectedSong.ctx9000Rhythm
-    : sourceMode === 'online'
-    ? selectedOnline && !ytVideoId && trackRhythm(selectedOnline.title, selectedOnline.genre, selectedOnline.artist)
-    : selectedLocal && trackRhythm(selectedLocal.title);
+  useEffect(() => {
+    if (!ytVideoId) return;
+    const controller = new AbortController();
+    let current = true;
+    const timer = window.setTimeout(() => controller.abort(), 10000);
+    getVideoSong(ytVideoId, controller.signal)
+      .then(song => { if (current) setVideoSong(song); })
+      .catch(() => { if (current) setEditName(true); })
+      .finally(() => {
+        clearTimeout(timer);
+        if (current) setIdentifying(false);
+      });
+    return () => {
+      current = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [ytVideoId]);
+
+  useEffect(() => {
+    setReference(null);
+    if (!ytVideoId || !videoSong) return;
+    const controller = new AbortController();
+    matchPreview(videoSong, controller.signal).then(track => {
+      if (track && !controller.signal.aborted) setReference(track);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [ytVideoId, videoSong]);
+
+  useEffect(() => {
+    if (!selectedLocal) return;
+    let current = true;
+    const { file, id } = selectedLocal;
+    readSongTags(file).then(tags => {
+      if (!current || !tags || (tags.title === selectedLocal.title && tags.artist === selectedLocal.artist)) return;
+      const updated = { ...selectedLocal, ...tags };
+      setLocalTracks(list => list.map(track => track.id === id ? updated : track));
+      setSelectedLocal(updated);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [selectedLocal]);
+
+  const identity = sourceMode === 'online' ? (ytVideoId ? reference ?? videoSong : selectedOnline)
+    : sourceMode === 'local' ? selectedLocal : null;
+  const songTitle = identity?.title;
+  const songArtist = identity?.artist ?? '';
+  const genre = sourceMode === 'online' ? (ytVideoId ? reference?.genre : selectedOnline?.genre) : '';
+  const rhythm = sourceMode === 'inbuilt' ? selectedSong.ctx9000Rhythm
+    : songTitle && trackRhythm(songTitle, genre, songArtist);
+
+  useEffect(() => {
+    let current = true;
+    setFetchedLyrics(null);
+    const allowLookup = songTitle && !selectedLocal?.video;
+    setLyricsLoading(Boolean(allowLookup));
+    if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
+    if (allowLookup) {
+      fetchOnlineLyrics(songTitle, songArtist).then(lyrics => {
+        if (!current) return;
+        setFetchedLyrics(lyrics);
+        setLyricsLoading(false);
+      });
+    }
+    return () => { current = false; };
+  }, [songTitle, songArtist, selectedLocal?.video]);
 
   const activePlayingNow = sourceMode === 'inbuilt' ? isPlaying : audioPlaying || Boolean(ytVideoId);
   const activeTitleNow =
     sourceMode === 'inbuilt'
       ? selectedSong.title
       : sourceMode === 'online'
-      ? selectedOnline?.title || (ytVideoId ? 'YouTube Full Song' : 'Search a Song')
-      : selectedLocal?.title || 'Load Full-Length MP3';
+      ? songTitle || (ytVideoId ? identifying ? 'Identifying song…' : 'YouTube video' : 'Search a Song')
+      : selectedLocal?.title || 'Choose an audio or video file';
 
   useEffect(() => {
     onPlayingStateChange?.(activePlayingNow, activeTitleNow);
@@ -491,19 +548,17 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     }
   };
 
-  const selectOnlineTrack = async (track: OnlineTrackResult, autoPlay = true) => {
+  const selectOnlineTrack = (track: OnlineTrackResult, autoPlay = true) => {
     backingTrackEngine.stop();
     setIsPlaying(false);
     setSourceMode('online');
     setSelectedOnline(track);
+    setCapo(false);
     setAudioCurrentTime(0);
     setYtVideoId(null);
     setLoopA(null);
     setLoopB(null);
     setTeleprompterRunning(false);
-    setFetchedLyrics(null);
-    setLyricsLoading(true);
-    if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
 
     if (audioRef.current) {
       audioRef.current.src = track.previewUrl;
@@ -513,16 +568,26 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
         audioRef.current.play().then(() => setAudioPlaying(true)).catch(() => setAudioPlaying(false));
       }
     }
-
-    const lyr = await fetchOnlineLyrics(track.title, track.artist);
-    setFetchedLyrics(lyr);
-    setLyricsLoading(false);
   };
 
   const handleLoadYouTube = (e: React.FormEvent) => {
     e.preventDefault();
-    const id = extractYouTubeId(ytInput);
-    if (!id) return;
+    const id = youtubeId(ytInput);
+    if (!id) {
+      setYtError('Enter a valid YouTube link or video ID.');
+      return;
+    }
+    setYtError('');
+    if (id === ytVideoId) {
+      setShowYtBox(false);
+      return;
+    }
+    setVideoSong(null);
+    setReference(null);
+    setIdentifying(true);
+    setEditName(false);
+    setCapo(false);
+    closeMobileList();
     backingTrackEngine.stop();
     setIsPlaying(false);
     if (audioRef.current) {
@@ -532,17 +597,20 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     setYtVideoId(id);
     setShowYtBox(false);
     setYtInput('');
-    setTeleprompterRunning(true); // Start hands-free lyrics scroll for full song!
+    setTeleprompterRunning(false);
   };
 
-  const handleLoadLocalMp3s = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLoadLocalFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    const added: LocalMp3Track[] = files.map((f) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: f.name.replace(/\.[^.]+$/, ''),
-      url: URL.createObjectURL(f),
-    }));
+    const added: LocalTrack[] = files.map(file => {
+      const url = URL.createObjectURL(file);
+      objectUrls.current.add(url);
+      return {
+        ...splitSongName(file.name.replace(/\.[^.]+$/, '')),
+        id: url, url, file, video: file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name),
+      };
+    });
     setLocalTracks((prev) => [...added, ...prev]);
     setSourceMode('local');
     playLocalTrack(added[0]);
@@ -550,18 +618,16 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     e.target.value = '';
   };
 
-  const playLocalTrack = async (track: LocalMp3Track) => {
+  const playLocalTrack = (track: LocalTrack) => {
     backingTrackEngine.stop();
     setIsPlaying(false);
     setYtVideoId(null);
     setSourceMode('local');
     setSelectedLocal(track);
+    setCapo(false);
     setAudioCurrentTime(0);
     setLoopA(null);
     setLoopB(null);
-    setFetchedLyrics(null);
-    setLyricsLoading(true);
-    if (lyricsContainerRef.current) lyricsContainerRef.current.scrollTop = 0;
 
     if (audioRef.current) {
       audioRef.current.src = track.url;
@@ -570,10 +636,8 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
       audioRef.current.play().then(() => setAudioPlaying(true)).catch(() => setAudioPlaying(false));
     }
 
-    // Automatically fetch real synced lyrics for full-length local MP3s too!
-    const lyr = await fetchOnlineLyrics(track.title, '');
-    setFetchedLyrics(lyr);
-    setLyricsLoading(false);
+
+
   };
 
   const toggleMasterPlay = () => {
@@ -655,12 +719,11 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   const livePlayedInfo = reading ? getSwaraInfo(reading.midi, saMidi) : null;
 
   const builtIn = sourceMode === 'inbuilt';
-  const songTitle = sourceMode === 'online' ? selectedOnline?.title : selectedLocal?.title;
-  const snowman = !builtIn && !!songTitle && isSnowman(songTitle, sourceMode === 'online' ? selectedOnline?.artist : '');
+  const snowman = !!songTitle && isSnowman(songTitle, songArtist);
   const match = useMemo(() => songTitle && !builtIn
     ? ALL_INBUILT_SONGS.find(song => titleKey(song.title) === titleKey(songTitle))
     : undefined, [songTitle, builtIn]);
-  const recording = builtIn || ytVideoId ? undefined
+  const recording = ytVideoId ? reference?.previewUrl : builtIn ? undefined
     : sourceMode === 'online' ? selectedOnline?.previewUrl : selectedLocal?.url;
   const cues = useAudioChords(recording);
   const [capo, setCapo] = useState(false);
@@ -675,12 +738,12 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     const index = snowmanChords.indexOf(name === 'F' ? 'F7' : name);
     return (capo ? capoShapes : concertNames)[index] ?? '';
   };
-  const now = builtIn ? activeChord : displayChord(cues?.[cueIndex]?.name ?? '');
-  const upcoming = builtIn ? nextChord : displayChord(cues?.[cueIndex + 1]?.name ?? '');
+  const now = builtIn ? activeChord : ytVideoId ? undefined : displayChord(cues?.[cueIndex]?.name ?? '');
+  const upcoming = builtIn ? nextChord : ytVideoId ? undefined : displayChord(cues?.[cueIndex + 1]?.name ?? '');
   const style = builtIn ? selectedSong.guitarStrum : match?.guitarStrum ?? '';
   const pattern = strummingGuide(/^[DU][DU ·]+/.test(style) ? style : style + ' ' + (rhythm || ''));
   const guideLabel = builtIn ? 'Chords' : snowman ? 'Snowman · D♭ major'
-    : detected.length ? 'Estimated chords' : match ? 'Library arrangement'
+    : detected.length ? (ytVideoId ? 'Estimated from matching preview' : 'Estimated chords') : match ? 'Library arrangement'
     : recording && !cues ? 'Listening… · practice idea' : 'Practice idea in ' + WESTERN_NOTES[saShift];
 
   const synced = sourceMode !== 'inbuilt' && !!fetchedLyrics?.synced.length && !ytVideoId;
@@ -720,7 +783,10 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
 
   return (
     <div className="playlist-studio-view jam">
-      <audio
+      <video
+        playsInline
+        hidden={!selectedLocal?.video}
+        style={{ width: '100%', maxHeight: '42vh', background: '#000', borderRadius: 12 }}
         ref={audioRef}
         onTimeUpdate={() => {
           const a = audioRef.current;
@@ -753,14 +819,14 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
         <div className="jam-sources" role="group" aria-label="Music source">
           <button aria-pressed={sourceMode === 'inbuilt'} onClick={() => changeSource('inbuilt')}><Music size={16}/>Library</button>
           <button aria-pressed={sourceMode === 'online'} onClick={() => changeSource('online')}><Globe size={16}/>Online</button>
-          <button aria-pressed={sourceMode === 'local'} onClick={() => changeSource('local')}><Upload size={16}/>MP3</button>
+          <button aria-pressed={sourceMode === 'local'} onClick={() => changeSource('local')}><Upload size={16}/>Files</button>
         </div>
           <input
             ref={fileInputRef}
             type="file"
-            accept="audio/*"
+            accept="audio/*,video/*"
             multiple
-            onChange={handleLoadLocalMp3s}
+            onChange={handleLoadLocalFiles}
             style={{ display: 'none' }}
           />
       </div>
@@ -938,15 +1004,15 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
             {sourceMode === 'local' && (
               <>
                 <div className="playlist-col-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="picker-label" style={{ margin: 0 }}>Your audio</span>
+                  <span className="picker-label" style={{ margin: 0 }}>Your files</span>
                   <button className="btn-amber btn-sm" onClick={() => fileInputRef.current?.click()}>
-                    Add MP3
+                    Add file
                   </button>
                 </div>
                 <div className="playlist-items-scroll custom-scroll">
                   {localTracks.length === 0 ? (
                     <div className="empty-records-box">
-                      Choose an MP3 or WAV file to practise.
+                      Choose a song or video. Audio analysis runs on this device.
                     </div>
                   ) : (
                     localTracks.map((tr) => {
@@ -962,7 +1028,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                           </span>
                           <div className="playlist-item-info">
                             <div className="playlist-item-title">{tr.title}</div>
-                            <div className="song-rhythm">Try {trackRhythm(tr.title)}</div>
+                            <div className="song-rhythm">Try {trackRhythm(tr.title, '', tr.artist)}</div>
                           </div>
                         </div>
                       );
@@ -976,14 +1042,14 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
 
         <section className="studio-card player-center-card">
           <div className="jam-heading">
-            {sourceMode === 'online' && selectedOnline?.artworkUrl &&
+            {sourceMode === 'online' && !ytVideoId && selectedOnline?.artworkUrl &&
               <img src={selectedOnline.artworkUrl} alt="" className="now-playing-art" />}
             <div>
               <h2>{activeTitleNow}</h2>
               <div className="jam-caption">
                 {sourceMode === 'inbuilt'
                   ? selectedSong.language + ' · ' + selectedSong.raagOrScale
-                  : sourceMode === 'online' ? selectedOnline?.artist : 'Local audio'}
+                  : songArtist || (sourceMode === 'local' ? 'Local file' : '')}
               </div>
             </div>
             {rhythm && (
@@ -1000,11 +1066,11 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               <div className="full-song-bar-top">
                 <span className="full-song-note">
                   {ytVideoId
-                    ? '✓ Playing FULL song right here!'
+                    ? 'YouTube'
                     : 'Song preview'}
                 </span>
                 <div className="full-song-btns">
-                  {selectedOnline && (
+                  {selectedOnline && !ytVideoId && (
                     <a
                       href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
                         `${selectedOnline.title} ${selectedOnline.artist} full song`
@@ -1023,24 +1089,48 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                     <Video size={12} /> {ytVideoId ? 'Change YT Link' : 'Paste YouTube Link'}
                   </button>
                   {ytVideoId && (
-                    <button className="mini-chip-btn" onClick={() => setYtVideoId(null)}>
+                    <button className="mini-chip-btn" onClick={() => { setYtVideoId(null); setTeleprompterRunning(false); }}>
                       ✕ Close Video
                     </button>
                   )}
                 </div>
               </div>
 
+              {ytVideoId && !identifying && (
+                <div>
+                  <button type="button" className="mini-chip-btn" onClick={() => setEditName(v => !v)}>
+                    {videoSong ? 'Correct song' : 'Enter song name'}
+                  </button>
+                  {editName && (
+                    <form className="yt-paste-form" style={{ flexWrap: 'wrap' }} onSubmit={e => {
+                      e.preventDefault();
+                      const fields = new FormData(e.currentTarget);
+                      const title = String(fields.get('title')).trim();
+                      if (!title) return;
+                      setReference(null);
+                      setVideoSong({ title, artist: String(fields.get('artist')).trim() });
+                      setEditName(false);
+                    }}>
+                      <input name="title" aria-label="Song title" className="studio-text-input" placeholder="Song title" defaultValue={videoSong?.title} required />
+                      <input name="artist" aria-label="Artist" className="studio-text-input" placeholder="Artist" defaultValue={videoSong?.artist} />
+                      <button className="btn-amber btn-sm">Find guide</button>
+                    </form>
+                  )}
+                </div>
+              )}
+              {showYtBox && ytError && <p role="alert">{ytError}</p>}
               {showYtBox && (
-                <form className="yt-paste-form" onSubmit={handleLoadYouTube}>
+                <form className="yt-paste-form" style={{flexWrap: 'wrap'}} onSubmit={handleLoadYouTube}>
                   <input
                     type="text"
                     className="studio-text-input compact-input"
-                    placeholder="Paste YouTube URL (e.g. https://youtu.be/...) to play full song inside SwaraGuru…"
+                    style={{ flex: '1 1 160px', minWidth: 0 }}
+                    placeholder="Paste YouTube link"
                     value={ytInput}
                     onChange={(e) => setYtInput(e.target.value)}
                   />
                   <button type="submit" className="btn-amber btn-sm">
-                    Load Full Song
+                    Load video
                   </button>
                 </form>
               )}
@@ -1204,7 +1294,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </label>
             </div>
           )}
-          {(builtIn || songTitle || ytVideoId) && (
+          {(builtIn || songTitle) && (
             <section className="playing-guide" aria-label="Song chords and strumming">
               <div className="chord-set">
                 <div className="guide-heading">
