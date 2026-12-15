@@ -28,7 +28,7 @@ export function detectPitchYIN(
     sumSq += buffer[i] * buffer[i];
   }
   const rms = Math.sqrt(sumSq / n);
-  if (rms < 0.008) {
+  if (rms < 0.003) {
     return null;
   }
 
@@ -74,6 +74,14 @@ export function detectPitchYIN(
     return null;
   }
 
+  // A strong second harmonic can make half a period look like the first trough.
+  const twice = tauEstimate * 2;
+  if (twice + 2 < maxTau && cmnd[tauEstimate] > .012) {
+    for (let t = twice - 2; t <= twice + 2; t++) {
+      if (cmnd[t] < cmnd[tauEstimate] * .25) tauEstimate = t;
+    }
+  }
+
   // Step 5: Parabolic interpolation for sub-sample precision
   let betterTau = tauEstimate;
   if (tauEstimate > 1 && tauEstimate < maxTau) {
@@ -102,7 +110,7 @@ export class LivePitchMonitor {
   private mediaStream: MediaStream | null = null;
   private rafId: number | null = null;
   private buffer: Float32Array<ArrayBuffer> = new Float32Array(new ArrayBuffer(4096 * 4));
-  private noiseGate = 0.015;
+  private noiseGate = 0.004;
   private running = false;
   private recentMidis: number[] = [];
 
@@ -133,27 +141,31 @@ export class LivePitchMonitor {
         },
       });
 
+      this.mediaStream = stream;
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioCtx();
+      this.audioCtx = ctx;
       if (ctx.state === 'suspended') {
         await ctx.resume();
       }
 
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 4096;
+      analyser.fftSize = ctx.sampleRate > 64000 ? 8192 : 4096;
       analyser.smoothingTimeConstant = 0;
       source.connect(analyser);
 
-      this.mediaStream = stream;
-      this.audioCtx = ctx;
+
       this.analyser = analyser;
       this.buffer = new Float32Array(new ArrayBuffer(analyser.fftSize * 4));
       this.running = true;
       this.recentMidis = [];
 
-      const loop = () => {
+      let last = -Infinity;
+      const loop = (time: number) => {
         if (!this.running || !this.analyser || !this.audioCtx) return;
+        if (time - last < 30) { this.rafId = requestAnimationFrame(loop); return; }
+        last = time;
         this.analyser.getFloatTimeDomainData(this.buffer);
 
         // Quick RMS check for level meter
@@ -164,22 +176,20 @@ export class LivePitchMonitor {
         const rms = Math.sqrt(sumSq / this.buffer.length);
 
         if (rms >= this.noiseGate) {
-          const result = detectPitchYIN(this.buffer, this.audioCtx.sampleRate, 72, 1450, 0.14);
+          const result = detectPitchYIN(this.buffer, this.audioCtx.sampleRate, 60, 1450, 0.14);
           if (result && result.clarity >= 0.82) {
-            const midiFloat = freqToMidiFloat(result.frequency);
+            const raw = freqToMidiFloat(result.frequency);
+            this.recentMidis.push(raw);
+            if (this.recentMidis.length > 5) this.recentMidis.shift();
+            const sorted = [...this.recentMidis].sort((a,b) => a-b);
+            const midiFloat = sorted[Math.floor(sorted.length / 2)];
             const midi = Math.round(midiFloat);
             const cents = (midiFloat - midi) * 100;
 
-            // Median filter over last 3 readings to reject 1-frame harmonic spikes
-            this.recentMidis.push(midi);
-            if (this.recentMidis.length > 3) this.recentMidis.shift();
-            const sorted = [...this.recentMidis].sort((a, b) => a - b);
-            const medianMidi = sorted[Math.floor(sorted.length / 2)];
-
-            if (Math.abs(midi - medianMidi) <= 1) {
+            if (Math.abs(raw - midiFloat) < 0.6 && sorted.length >= 3) {
               onPitch(
                 {
-                  frequency: result.frequency,
+                  frequency: 440 * 2 ** ((midiFloat - 69) / 12),
                   midiFloat,
                   midi,
                   cents,
@@ -194,6 +204,7 @@ export class LivePitchMonitor {
               onPitch(null, rms);
             }
           } else {
+            this.recentMidis = [];
             onPitch(null, rms);
           }
         } else {
