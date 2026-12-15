@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  CHORD_PROGRESSIONS,
+  progressionsInKey,
   CHORD_QUALITIES,
   type ChordQualityId,
   getChordMidis,
@@ -37,7 +37,9 @@ const STRING_LABELS = ['E', 'A', 'D', 'G', 'B', 'e'];
 
 export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }) => {
   const [subTab, setSubTab] = useState<'chords' | 'ctx9000'>('chords');
-  const [rootIndex, setRootIndex] = useState<number>(0); // C
+  const [keyIndex, setKeyIndex] = useState(saMidi % 12);
+  const [rootIndex, setRootIndex] = useState(saMidi % 12);
+  const progressions = progressionsInKey(keyIndex);
   const [quality, setQuality] = useState<ChordQualityId>('maj');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -78,7 +80,7 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
       return;
     }
     stopProg();
-    const prog = CHORD_PROGRESSIONS.find((p) => p.id === progId);
+    const prog = progressions.find((p) => p.id === progId);
     if (!prog) return;
     setPlayingProgId(progId);
 
@@ -91,13 +93,14 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
         setQuality(ch.quality);
         const midis = getChordMidis(ch.rootIndex, ch.quality, 48);
         soundEngine.playChord(midis, 'keyboard', 'block');
-        setTimeout(() => {
+        const strumTimer = window.setTimeout(() => {
           const gDiag = getGuitarChordDiagram(ch.rootIndex, ch.quality);
           const gMidis = gDiag.frets
             .map((f, sIdx) => (f >= 0 ? GUITAR_OPEN_LOW_TO_HIGH[sIdx] + f : null))
             .filter((m): m is number => m !== null);
           soundEngine.playChord(gMidis, 'guitar', 'strum');
         }, 420);
+        progTimersRef.current.push(strumTimer);
       }, elapsed);
       progTimersRef.current.push(tId);
       elapsed += stepMs;
@@ -176,20 +179,24 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
           {/* Root & Chord Quality Selectors */}
           <section className="studio-card">
             <div className="chord-picker-block">
-              <div className="picker-label">1. Select Root Note (C D E F G A B + # Sharps)</div>
+              <div className="picker-label">1. Choose a key for chords and progressions</div>
               <div className="root-pills-grid">
                 {WESTERN_NOTES.map((note, idx) => {
                   const isSharp = note.includes('#');
                   return (
                     <button
                       key={note}
-                      className={`root-pill ${rootIndex === idx ? 'active' : ''} ${isSharp ? 'sharp' : ''}`}
+                      aria-pressed={keyIndex === idx}
+                      className={`root-pill ${keyIndex === idx ? 'active' : ''} ${isSharp ? 'sharp' : ''}`}
                       onClick={() => {
+                        stopProg();
+                        setKeyIndex(idx);
                         setRootIndex(idx);
                         soundEngine.playChord(getChordMidis(idx, quality, 60), 'keyboard', 'block');
                       }}
                     >
                       {note}
+                      {isSharp && <small> / {WESTERN_NOTES[idx + 1]}♭</small>}
                     </button>
                   );
                 })}
@@ -204,6 +211,7 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
                     key={qd.id}
                     className={`filter-pill ${quality === qd.id ? 'active' : ''}`}
                     onClick={() => {
+                      stopProg();
                       setQuality(qd.id);
                       soundEngine.playChord(getChordMidis(rootIndex, qd.id, 60), 'keyboard', 'block');
                     }}
@@ -484,15 +492,15 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
           <section className="studio-card">
             <div className="section-top-bar">
               <div>
-                <h3 className="sub-heading">Essential Song Chord Progressions (Guitar & CT-X9000IN)</h3>
+                <h3 className="sub-heading">Progressions in {WESTERN_NOTES[keyIndex]} major</h3>
                 <p className="section-sub">
-                  Hit Play Loop to hear the progression strummed while lighting up each chord above!
+                  Tap any chord to see its notes, or play the whole sequence.
                 </p>
               </div>
             </div>
 
             <div className="prog-grid">
-              {CHORD_PROGRESSIONS.map((prog) => {
+              {progressions.map((prog) => {
                 const isPlaying = playingProgId === prog.id;
                 return (
                   <div key={prog.id} className={`prog-card ${isPlaying ? 'playing' : ''}`}>
@@ -506,7 +514,7 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
                         onClick={() => playProgression(prog.id)}
                       >
                         {isPlaying ? <Square size={13} /> : <Play size={13} />}
-                        <span>{isPlaying ? 'Stop' : 'Play Loop'}</span>
+                        <span>{isPlaying ? 'Stop' : 'Play'}</span>
                       </button>
                     </div>
 
@@ -516,6 +524,7 @@ export const ChordsAndCasioView: React.FC<ChordsAndCasioViewProps> = ({ saMidi }
                           key={idx}
                           className={`prog-chord-chip ${isPlaying && activeProgStep === idx ? 'active' : ''}`}
                           onClick={() => {
+                            stopProg();
                             setRootIndex(c.rootIndex);
                             setQuality(c.quality);
                             soundEngine.playChord(getChordMidis(c.rootIndex, c.quality, 48), 'keyboard', 'block');
