@@ -1,0 +1,17 @@
+{
+  "name": "SwaraGuru · Indian Music Studio",
+  "short_name": "SwaraGuru",
+  "description": "Indian Music (Sa Re Ga Ma) Self-Learning Studio for Guitar & Casio CT-X9000IN Keyboard",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1021",
+  "theme_color": "#0b1021",
+  "icons": [
+    {
+      "src": "./swaraguru-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
