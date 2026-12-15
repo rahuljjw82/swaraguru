@@ -1,3 +1,4 @@
+import {Courses} from './components/MusicLab';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CURRICULUM,
@@ -284,7 +285,7 @@ export function App() {
       stopDemo();
       setMetronomeOn(false);
     }
-    if (activeTab === 'course') setTanpuraOn(false);
+    if (activeTab === 'course' || activeTab === 'studio') setTanpuraOn(false);
   }, [activeTab, stopDemo]);
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -779,7 +780,7 @@ export function App() {
               onClick={() => setActiveTab('course')}
             >
               <BookOpen size={16} />
-              <span>Chord course</span>
+              <span>Courses</span>
             </button>
             <button
               className={`nav-tab ${activeTab === 'studio' ? 'active' : ''}`}
@@ -967,7 +968,7 @@ export function App() {
 
       {/* Main Content Area */}
       <main className="studio-main">
-        {activeTab === 'course' && <ChordCourse instrument={instrument} />}
+        {activeTab === 'course' && <Courses><ChordCourse instrument={instrument} /></Courses>}
         {activeTab === 'practice' && !showAllLessons && (
           <div className="practice-view">
             <section className="riyaaz" aria-label="Daily practice">
@@ -1396,7 +1397,7 @@ export function App() {
           onClick={() => setActiveTab('course')}
         >
           <BookOpen size={19} />
-          <span>Course</span>
+          <span>Courses</span>
         </button>
         <button
           className={`mob-nav-btn ${activeTab === 'studio' ? 'active' : ''}`}
