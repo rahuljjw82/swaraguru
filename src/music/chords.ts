@@ -112,6 +112,8 @@ const OPEN_GUITAR_SHAPES: Record<string, GuitarChordDiagram> = {
   'Dsus2': { frets: [-1, -1, 0, 2, 3, 0], fingers: [0, 0, 0, 1, 3, 0], baseFret: 1, difficulty: 'Open (Easy)' },
   'Dsus4': { frets: [-1, -1, 0, 2, 3, 3], fingers: [0, 0, 0, 1, 3, 4], baseFret: 1, difficulty: 'Open (Easy)' },
   'E':     { frets: [0, 2, 2, 1, 0, 0], fingers: [0, 2, 3, 1, 0, 0], baseFret: 1, difficulty: 'Open (Easy)' },
+  'Emaj7': { frets: [0, 2, 1, 1, 0, 0], fingers: [0, 3, 1, 2, 0, 0], baseFret: 1, difficulty: 'Open (Easy)' },
+  'Esus2': { frets: [0, 2, 4, 4, 0, 0], fingers: [0, 1, 3, 4, 0, 0], baseFret: 1, difficulty: 'Open (Easy)' },
   'Em':    { frets: [0, 2, 2, 0, 0, 0], fingers: [0, 2, 3, 0, 0, 0], baseFret: 1, difficulty: 'Open (Easy)' },
   'E7':    { frets: [0, 2, 0, 1, 0, 0], fingers: [0, 2, 0, 1, 0, 0], baseFret: 1, difficulty: 'Open (Easy)' },
   'Em7':   { frets: [0, 2, 0, 0, 0, 0], fingers: [0, 2, 0, 0, 0, 0], baseFret: 1, difficulty: 'Open (Easy)' },
@@ -200,7 +202,7 @@ export function getGuitarChordDiagram(rootIndex: number, quality: ChordQualityId
       case 'm7':
         return { frets: [f, f + 2, f, f, f, f], fingers: [1, 3, 1, 1, 1, 1], baseFret: f, barre: { fret: f, fromString: 0, toString: 5 }, difficulty: 'Barre' };
       case 'sus2':
-        return { frets: [-1, -1, f, f + 2, f + 3, f], fingers: [0, 0, 1, 3, 4, 1], baseFret: f, difficulty: 'Barre' };
+        return { frets: [f, f + 2, f + 4, -1, -1, -1], fingers: [1, 2, 4, 0, 0, 0], baseFret: Math.max(1, f), difficulty: 'Barre' };
       case 'sus4':
         return { frets: [f, f + 2, f + 2, f + 2, f, f], fingers: [1, 2, 3, 4, 1, 1], baseFret: f, barre: { fret: f, fromString: 0, toString: 5 }, difficulty: 'Barre' };
       default: // Major E-shape barre
@@ -235,7 +237,7 @@ export const CHORD_PROGRESSIONS: ChordProgression[] = [
     title: 'Bollywood & Pop Hit Formula (I–V–vi–IV)',
     vibe: 'Works for 100+ Hindi & English songs',
     strumPattern: 'D · D U · U D U',
-    ctxRhythm: 'Indian Pop 1 / 8-Beat Pop · 92 BPM',
+    ctxRhythm: '#189 Indian Pop 1 · 92 BPM',
     chords: [
       { rootIndex: 0, quality: 'maj', label: 'C' },
       { rootIndex: 7, quality: 'maj', label: 'G' },
@@ -248,7 +250,7 @@ export const CHORD_PROGRESSIONS: ChordProgression[] = [
     title: 'Soulful Bollywood Minor (vi–V–IV–III)',
     vibe: 'Emotional Unplugged & Arijit-style feel',
     strumPattern: 'D · D U · D U',
-    ctxRhythm: 'Keherwa 1 / Slow Ballad · 78 BPM',
+    ctxRhythm: '#177 Keharwa 1 · 78 BPM',
     chords: [
       { rootIndex: 9, quality: 'min', label: 'Am' },
       { rootIndex: 7, quality: 'maj', label: 'G' },
@@ -258,10 +260,10 @@ export const CHORD_PROGRESSIONS: ChordProgression[] = [
   },
   {
     id: 'campfire-open',
-    title: 'Beginner Guitar Open-Chord Loop',
-    vibe: 'Super smooth transitions with zero barre chords',
+    title: 'Guitar Loop (V–iii–I–II)',
+    vibe: 'Practise switching between major and minor shapes',
     strumPattern: 'D · D U · U D U',
-    ctxRhythm: 'Acoustic Pop / Dadra · 86 BPM',
+    ctxRhythm: '#022 Acoustic Guitar 8 Beat · 86 BPM',
     chords: [
       { rootIndex: 7, quality: 'maj', label: 'G' },
       { rootIndex: 4, quality: 'min', label: 'Em' },
@@ -274,7 +276,7 @@ export const CHORD_PROGRESSIONS: ChordProgression[] = [
     title: 'Patriotic & Devotional Cadence (I–IV–V7–I)',
     vibe: 'Great for Saare Jahan Se Accha & Bhajans',
     strumPattern: 'D · U D U (4/4)',
-    ctxRhythm: 'Keharwa Tanpura #205 / Bhajan 1 · 76 BPM',
+    ctxRhythm: '#205 Keharwa Tanpura & Tabla · 76 BPM',
     chords: [
       { rootIndex: 0, quality: 'maj', label: 'C' },
       { rootIndex: 5, quality: 'maj', label: 'F' },
@@ -283,3 +285,14 @@ export const CHORD_PROGRESSIONS: ChordProgression[] = [
     ],
   },
 ];
+
+export function progressionsInKey(keyIndex: number) {
+  return CHORD_PROGRESSIONS.map(progression => ({
+    ...progression,
+    chords: progression.chords.map(chord => {
+      const rootIndex = (chord.rootIndex + keyIndex) % 12;
+      const suffix = CHORD_QUALITIES.find(q => q.id === chord.quality)!.suffix;
+      return { ...chord, rootIndex, label: WESTERN_NOTES[rootIndex] + suffix };
+    }),
+  }));
+}
