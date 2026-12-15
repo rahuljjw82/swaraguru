@@ -3559,7 +3559,7 @@ input {
 
 @media (max-width: 960px) {
   .mobile-bottom-nav {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
   }
 
@@ -4179,21 +4179,13 @@ body {
   justify-content: flex-start;
 }
 
-/* Clean 4-tab mobile bottom nav (big, effortless touch targets!) */
+
 @media (max-width: 960px) {
   .guru-hud-grid.compact {
     grid-template-columns: 1fr;
   }
 
-  .mobile-bottom-nav.four-tabs {
-    grid-template-columns: repeat(4, 1fr);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  }
 
-  .mobile-bottom-nav.four-tabs .mob-nav-btn {
-    font-size: 0.72rem;
-    min-height: 48px;
-  }
 }
 
 @media (max-width: 600px) {
@@ -4917,4 +4909,222 @@ body {
   .rhythm-guide > span { width: 100%; }
   .rhythm-guide { padding: 10px; }
   .quality-pills-row .filter-pill { min-height: 44px; }
+}
+
+/* Shared reading and touch controls */
+body, button, input, select, textarea {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+button, select { touch-action: manipulation; }
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 3px;
+}
+.app-shell .btn-amber, .app-shell .root-pill.active,
+.app-shell .seg-btn.active, .app-shell .mob-nav-btn.active,
+.app-shell .nav-tab.active, .app-shell .filter-pill.active,
+.app-shell .mini-chip-btn.active, .app-shell .stage-controls [aria-pressed=true] {
+  background: #ffca62;
+  color: #241601;
+  border-color: #ffca62;
+  box-shadow: none;
+}
+.app-shell .btn-primary, .app-shell .mic-hero-btn:not(.listening) {
+  color: white;
+  background: #4338ca;
+}
+.app-shell .nav-tab, .app-shell .seg-btn, .app-shell .compact-pill,
+.app-shell .btn-sm, .app-shell .studio-select {
+  font-size: .88rem;
+  min-height: 42px;
+}
+.tempo-adjust {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: .875rem;
+  font-weight: 700;
+}
+.tempo-adjust input { flex: 1; max-width: 240px; min-width: 60px; accent-color: var(--amber); }
+.tempo-adjust output { font-variant-numeric: tabular-nums; }
+.swara-pills-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.swara-pills-row > * { flex-shrink: 0; }
+.practice-view .step-western { font-size: .78rem; }
+.practice-view .swara-step-pill[aria-current] { outline: 2px solid var(--amber); }
+.studio-main, .studio-main > *, .playlist-studio-grid > *,
+.instrument-panel, .instruments-stack, .lesson-stage-card, .studio-card { min-width: 0; }
+
+/* Chord course */
+.course {
+  max-width: 1060px;
+  margin: 10px auto;
+  display: grid;
+  gap: 18px;
+  line-height: 1.65;
+  color: var(--text-primary);
+  --course-line: #465268;
+  --course-button: #202d43;
+  --course-text: #e7eef9;
+  --course-accent: #ffd080;
+}
+[data-theme='daylight'] .course {
+  --course-line: #b3c1d6;
+  --course-button: #edf2fb;
+  --course-text: #162440;
+  --course-accent: #814209;
+}
+.course h1, .course h2, .course h3, .course p { margin: 0; }
+.course h1, .course h2 { line-height: 1.25; letter-spacing: -.035em; }
+.course h1 { font-size: 1.9rem; }
+.course h2 { font-size: 1.6rem; margin-top: 6px; }
+.course h3 { font-size: 1.08rem; }
+.course p { color: var(--course-text); margin-top: 10px; }
+.course p + h3 { margin-top: 20px; }
+.course small { display: block; font-size: .84rem; line-height: 1.5; }
+.course-head, .course-row, .course-progress, .chord-choices,
+.course-actions, .course-options, .course-switch, .course-notes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.course-head, .course-row { justify-content: space-between; }
+.course-progress { font-size: .875rem; margin-top: 8px; }
+.course progress { width: 120px; height: 10px; accent-color: #119d77; }
+.course-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.course article, .sound-lab, .course-quiz {
+  min-width: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: clamp(16px, 2vw, 26px);
+}
+.course-label { color: var(--course-accent); font-size: .88rem; font-weight: 800; }
+.course button, .course select {
+  border: 1px solid var(--course-line);
+  background: var(--course-button);
+  color: var(--course-text);
+  border-radius: 11px;
+  min-height: 46px;
+  padding: 9px 14px;
+  font-size: .94rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.course select { max-width: 100%; min-width: 0; font-size: 1rem; }
+.course button { display: inline-flex; justify-content: center; align-items: center; gap: 5px; }
+.course button:hover { border-color: var(--course-accent); }
+.course button:disabled { opacity: .55; cursor: default; }
+.course button[aria-pressed=true], .course .course-primary {
+  background: #ffca62;
+  border-color: #ffca62;
+  color: #231600;
+}
+.course-switch { gap: 4px; }
+.course-switch button { padding: 6px 11px; font-size: .875rem; }
+.chord-choices { margin: 18px 0 14px; gap: 6px; }
+.chord-choices button { flex: 1; padding: 6px 10px; }
+.note-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.note-display strong { font-size: 1.9rem; color: var(--course-accent); }
+.course-notes { flex-wrap: nowrap; gap: 5px; margin: 8px 0 12px; }
+.course-notes button {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 0;
+  font-size: 1.1rem;
+  background: #f0f5ff;
+  color: #101e38;
+  border-bottom: 4px solid #a1b0c8;
+}
+.course-notes button:active { background: #ffca62; }
+.course-actions, .course-options { margin-top: 16px; }
+.course-actions button, .course-options button { flex: 1 1 auto; }
+.course-quiz h3 { margin-top: 5px; }
+
+@media (min-width: 961px) and (max-width: 1150px) {
+  .desktop-nav .nav-tab svg, .today-timer-pill .timer-mini-avatar { display: none; }
+  .app-shell .desktop-nav .nav-tab { padding: 7px; font-size: .81rem; }
+  .header-inner { gap: 6px; padding-inline: 10px; }
+}
+@media (max-width: 960px) {
+  .app-shell { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+  .app-shell .mob-nav-btn { font-size: .75rem; min-height: 52px; }
+  .studio-main { padding: 12px; }
+  .studio-header { position: static; }
+  .app-shell .mini-chip-btn, .app-shell .filter-pill, .app-shell .btn-sm,
+  .app-shell .seg-btn, .app-shell .mic-hero-btn { min-height: 44px; }
+  .app-shell input[type=text], .app-shell input[type=search],
+  .app-shell .studio-select, .app-shell .studio-search-input { font-size: 16px; }
+  .app-shell .guitar-svg { min-width: 1030px; }
+  .app-shell .keyboard-svg { min-width: 880px; }
+  .instrument-panel-header, .instrument-title-group, .player-now-header,
+  .section-top-bar, .playlist-top-actions, .prog-card-top, .ctx-hero-top { flex-wrap: wrap; }
+  .playlist-studio-grid .playlist-items-scroll { max-height: 250px; }
+  .media-source-left, .media-source-left .seg-group { width: 100%; }
+  .media-source-left .seg-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .media-source-left .seg-btn { padding: 5px; white-space: normal; }
+  .course-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .course { gap: 12px; margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .course-head select { width: 100%; }
+  .course-options { flex-direction: column; align-items: stretch; }
+  .course-actions button { padding: 8px; font-size: .86rem; }
+  .course h1 { font-size: 1.55rem; }
+  .course h2 { font-size: 1.35rem; }
+  .control-ribbon-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 7px 10px; }
+  .control-ribbon-inner .instrument-seg-group { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .control-ribbon-inner .ctrl-field, .ctrl-field .studio-select { min-width: 0; max-width: 100%; }
+  .app-shell .control-ribbon-inner .seg-btn { padding: 4px; font-size: .84rem; }
+  .app-shell .control-ribbon-inner .compact-pill { padding: 5px 9px; font-size: .81rem; }
+  .control-ribbon-inner .compact-pill svg, .instrument-title-group .instrument-sub,
+  .coach-mini-sketch.compact, .tab-sketch-thumb.compact { display: none; }
+  .studio-main { padding: 10px; }
+  .practice-view .compact-card, .instrument-panel { padding: 10px; }
+  .lesson-picker-inline { max-width: 100%; min-width: 0; flex-basis: 100%; }
+  .lesson-picker-inline .btn-sm { white-space: nowrap; padding: 6px 9px; }
+  .stage-controls { width: 100%; display: grid; grid-template-columns: 1.5fr 1fr 1.3fr 1fr 1fr; gap: 5px; }
+  .app-shell .stage-controls .btn-sm { padding: 5px 2px; gap: 3px; font-size: .82rem; }
+  .tempo-adjust input { max-width: none; min-height: 28px; }
+  .swara-track-wrap.compact { padding: 4px; }
+  .instrument-panel-header { gap: 6px; }
+  .instrument-callout { white-space: normal; }
+  .app-shell .seg-group .seg-btn { white-space: normal; }
+  .app-shell .subtab-bar .seg-group { min-width: 0; }
+  .app-shell .subtab-bar .seg-btn { padding: 6px; }
+  .player-art-and-title, .playlist-item-info, .jam-live-hud > * { min-width: 0; }
+  .player-center-card, .karaoke-lyrics-stage, .playlist-list-card { padding: 12px; }
+  .course-switch button { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .header-right .today-timer-pill, .header-right .midi-pill, .control-ribbon-inner .ctrl-lbl { display: none; }
+  .app-shell .mob-nav-btn { font-size: .69rem; }
+  .course-actions button { flex-basis: 100%; }
+  .course button { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media (max-width: 650px) {
+  .tab-sketch-banner.compact { flex-wrap: wrap; gap: 8px; }
+  .tab-sketch-copy .section-sub { display: none; }
+  .tab-sketch-banner .seg-group { width: 100%; }
+  .tab-sketch-banner .seg-btn { flex: 1; padding: 6px; }
+  .control-ribbon-inner .ctrl-field .studio-select { width: 100%; padding: 5px; }
+  .studio-main .seg-group { max-width: 100%; flex-wrap: wrap; }
 }
