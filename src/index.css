@@ -4856,3 +4856,65 @@ body {
     display: none;
   }
 }
+
+/* Practice, song setup and chord selection */
+.practice-view .btn-sm,
+.practice-view .mini-chip-btn,
+.quality-pills-row .filter-pill,
+.prog-chord-chip {
+  min-height: 38px;
+  font-size: 0.875rem;
+}
+
+.practice-view .coach-detail.compact,
+.playlist-item-title {
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+
+.rhythm-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--amber) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 32%, transparent);
+  border-radius: 12px;
+  font-size: 0.875rem;
+}
+
+.rhythm-guide strong {
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.rhythm-guide b {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-rhythm {
+  margin-top: 4px;
+  font-weight: 700;
+  font-size: 0.81rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+  white-space: normal;
+}
+
+.root-pill small {
+  font-size: 0.8rem;
+}
+
+@media (max-width: 1040px) {
+  .root-pills-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+@media (max-width: 540px) {
+  .root-pills-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .root-pill { padding: 4px 1px; }
+  .rhythm-guide > span { width: 100%; }
+  .rhythm-guide { padding: 10px; }
+  .quality-pills-row .filter-pill { min-height: 44px; }
+}
