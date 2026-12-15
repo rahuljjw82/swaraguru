@@ -67,20 +67,22 @@ export const TunerAndProgressView: React.FC<TunerAndProgressViewProps> = ({
   const [subTab, setSubTab] = useState<StudioSubTab>('diary');
   const [selectedStringIdx, setSelectedStringIdx] = useState<number | null>(null);
 
+  const [quietUntil, setQuietUntil] = useState(0);
+  const pitch = micActive && reading?.source === 'mic' && reading.timestamp > quietUntil ? reading : null;
   const tunerStrings = [...GUITAR_STRINGS].reverse();
   let activeString = selectedStringIdx != null ? tunerStrings[selectedStringIdx] : null;
 
-  if (!activeString && reading) {
+  if (!activeString && pitch) {
     activeString = [...tunerStrings].sort(
-      (a, b) => Math.abs(reading.midiFloat - a.openMidi) - Math.abs(reading.midiFloat - b.openMidi)
+      (a, b) => Math.abs(pitch!.midiFloat - a.openMidi) - Math.abs(pitch!.midiFloat - b.openMidi)
     )[0];
   }
 
   const centsFromString =
-    reading && activeString ? (reading.midiFloat - activeString.openMidi) * 100 : null;
+    pitch && activeString ? (pitch!.midiFloat - activeString.openMidi) * 100 : null;
   const clampedMeter =
     centsFromString != null ? Math.max(-50, Math.min(50, centsFromString)) : 0;
-  const isTuned = centsFromString != null && Math.abs(centsFromString) <= 8;
+  const isTuned = centsFromString != null && Math.abs(centsFromString) <= 5;
 
   const swaraRanking = SWARAS.map((sw) => {
     const stat = progress.swaraStats[sw.semitone] || { hits: 0, misses: 0, centsErrorSum: 0 };
@@ -167,12 +169,12 @@ export const TunerAndProgressView: React.FC<TunerAndProgressViewProps> = ({
               <div>
                 <h2 className="section-heading">6-String Guitar Tuner</h2>
                 <p className="section-sub">
-                  Tune E A D G B e before practicing so Auto-Mic locks onto every Swara cleanly
+                  A = 440 Hz · Silence other strings. Pluck once and let it ring.
                 </p>
               </div>
-              {!micActive && (
+              {(
                 <button className="btn-emerald btn-sm" onClick={onToggleMic}>
-                  Turn On Mic
+                  {micActive ? 'Stop mic' : 'Turn on mic'}
                 </button>
               )}
             </div>
@@ -187,7 +189,7 @@ export const TunerAndProgressView: React.FC<TunerAndProgressViewProps> = ({
                     className={`tuner-string-btn ${isActive ? 'active' : ''}`}
                     onClick={() => {
                       setSelectedStringIdx(selectedStringIdx === idx ? null : idx);
-                      soundEngine.playNote(st.openMidi, 'guitar', 1.6, 0.38);
+
                     }}
                   >
                     <span className="tuner-str-num">Str {st.stringNum}</span>
@@ -195,17 +197,26 @@ export const TunerAndProgressView: React.FC<TunerAndProgressViewProps> = ({
                     <span className="tuner-str-freq">{midiToFreq(st.openMidi).toFixed(1)} Hz</span>
                     <span className="tuner-str-swara">{swInfo.formattedDisplay}</span>
                     <span className="tuner-pluck-hint">
-                      <Volume2 size={11} /> Hear
+                      {selectedStringIdx === idx ? 'Locked' : 'Select'}
                     </span>
                   </button>
                 );
               })}
             </div>
 
+            <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',margin:'12px 0'}}>
+              <button className="mini-chip-btn" aria-pressed={selectedStringIdx === null} onClick={()=>setSelectedStringIdx(null)}>Auto {selectedStringIdx === null && '✓'}</button>
+              {activeString && <button className="mini-chip-btn" onClick={()=>{
+                setSelectedStringIdx(tunerStrings.indexOf(activeString!));
+                setQuietUntil(performance.now()+2000);
+                soundEngine.playNote(activeString!.openMidi,'guitar',1.25,.28);
+              }}><Volume2 size={15}/> Hear string {activeString.stringNum}</button>}
+              <span>{pitch ? pitch.frequency.toFixed(1)+' Hz' : micActive ? rms < .004 ? 'Listening · move closer if quiet' : 'Waiting for a steady note' : 'Mic off'}</span>
+            </div>
             <div className="tuner-meter-box">
               <div className="tuner-status-line">
                 {activeString && centsFromString != null ? (
-                  isTuned ? (
+                  Math.abs(centsFromString)>180 ? <span>Check string {activeString.stringNum} and octave before turning the peg.</span> : isTuned ? (
                     <span className="tuner-verdict tuned">
                       ✓ String {activeString.stringNum} ({activeString.name.split(' ')[0]}) IN TUNE!
                     </span>
@@ -220,7 +231,7 @@ export const TunerAndProgressView: React.FC<TunerAndProgressViewProps> = ({
                   )
                 ) : (
                   <span className="tuner-verdict idle">
-                    Pluck an open string or tap a button above to hear its tone
+                    Select a string to lock it or use Auto. Aim for ±5¢.
                   </span>
                 )}
               </div>
