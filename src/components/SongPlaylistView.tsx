@@ -1,3 +1,4 @@
+import { suggestRhythm } from '../music/casioCtx9000';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SONG_PLAYLIST,
@@ -76,7 +77,20 @@ interface LocalMp3Track {
   url: string;
 }
 
-const ALL_INBUILT_SONGS: ExtendedSongTrack[] = buildExtendedCatalog(SONG_PLAYLIST);
+const ALL_INBUILT_SONGS: ExtendedSongTrack[] = buildExtendedCatalog(SONG_PLAYLIST).map(song => ({
+  ...song,
+  ctx9000Rhythm: suggestRhythm(song.ctx9000Rhythm.split(' / ')[0]),
+}));
+
+function titleKey(title: string) {
+  return title.toLowerCase().split(/[([]/)[0].replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+}
+
+const catalogRhythms = new Map(ALL_INBUILT_SONGS.map(song => [titleKey(song.title), song.ctx9000Rhythm]));
+
+function trackRhythm(title: string, genre = '') {
+  return catalogRhythms.get(titleKey(title)) ?? suggestRhythm(title + ' ' + genre);
+}
 const FAV_STORAGE_KEY = 'swaraguru_fav_songs_v1';
 
 const GENRES: (SongGenre | 'All')[] = [
@@ -267,6 +281,12 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const rhythm = sourceMode === 'inbuilt'
+    ? selectedSong.ctx9000Rhythm
+    : sourceMode === 'online'
+    ? selectedOnline && !ytVideoId && trackRhythm(selectedOnline.title, selectedOnline.genre)
+    : selectedLocal && trackRhythm(selectedLocal.title);
 
   const activePlayingNow = sourceMode === 'inbuilt' ? isPlaying : audioPlaying || Boolean(ytVideoId);
   const activeTitleNow =
@@ -756,6 +776,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                             <div className="playlist-item-meta">
                               <span className="lang-dot">{song.language}</span> · {song.raagOrScale}
                             </div>
+                            <div className="song-rhythm">{song.ctx9000Rhythm} · {song.defaultBpm} BPM</div>
                           </div>
                           <button
                             className={`fav-star-btn ${isFav ? 'fav' : ''}`}
@@ -827,6 +848,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                           <div className="playlist-item-info">
                             <div className="playlist-item-title">{tr.title}</div>
                             <div className="playlist-item-meta">{tr.artist}</div>
+                            <div className="song-rhythm">Try {trackRhythm(tr.title, tr.genre)}</div>
                           </div>
                         </div>
                       );
@@ -863,7 +885,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                           </span>
                           <div className="playlist-item-info">
                             <div className="playlist-item-title">{tr.title}</div>
-                            <div className="playlist-item-meta">Full Audio + Auto Lyrics</div>
+                            <div className="song-rhythm">Try {trackRhythm(tr.title)}</div>
                           </div>
                         </div>
                       );
@@ -909,6 +931,16 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </div>
             </div>
           </div>
+
+          {rhythm && (
+            <div className="rhythm-guide" aria-live="polite">
+              <span>CT-X9000IN · {sourceMode === 'inbuilt' ? 'Rhythm' : 'Suggested rhythm'}</span>
+              <strong>{rhythm}</strong>
+              {sourceMode === 'inbuilt'
+                ? <b>{Math.round(selectedSong.defaultBpm * speed)} BPM</b>
+                : <small>Estimated from title or style</small>}
+            </div>
+          )}
 
           {/* Full-Song Upgrade Helper Bar for Online 30s Previews */}
           {sourceMode === 'online' && (
