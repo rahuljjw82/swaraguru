@@ -44,7 +44,7 @@ import {
   Sliders,
   CheckCircle2,
   Sparkles,
-  Mic,
+  ChevronDown,
   Globe,
   FileText,
   Music,
@@ -144,13 +144,17 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   labelMode,
   instrument,
   reading,
-  micActive,
-  onToggleMic,
+
   onVirtualPlay,
   onPlayingStateChange,
 }) => {
   const [sourceMode, setSourceMode] = useState<SourceMode>('inbuilt');
-  const [showPlaylistPanel, setShowPlaylistPanel] = useState(true);
+  const [showPlaylistPanel, setShowPlaylistPanel] = useState(() => window.innerWidth > 820);
+  const [showTools, setShowTools] = useState(false);
+  const notesRef = useRef<HTMLDivElement>(null);
+  const closeMobileList = () => {
+    if (window.innerWidth <= 820) setShowPlaylistPanel(false);
+  };
 
   // Inbuilt catalog filters & favorites
   const [search, setSearch] = useState('');
@@ -494,6 +498,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     setLocalTracks((prev) => [...added, ...prev]);
     setSourceMode('local');
     playLocalTrack(added[0]);
+    closeMobileList();
     e.target.value = '';
   };
 
@@ -600,8 +605,42 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     (selectedSong.chordsSummary[1] ? transposeLabel(selectedSong.chordsSummary[1]) : null);
   const livePlayedInfo = reading ? getSwaraInfo(reading.midi, saMidi) : null;
 
+  const synced = sourceMode !== 'inbuilt' && !!fetchedLyrics?.synced.length && !ytVideoId;
+  const currentStep = stepEvent?.stepIndex ?? 0;
+
+  useEffect(() => {
+    const row = notesRef.current;
+    const note = row?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!row || !note) return;
+    const bounds = row.getBoundingClientRect();
+    const target = note.getBoundingClientRect();
+    if (target.left < bounds.left || target.right > bounds.right) {
+      row.scrollLeft += target.left - bounds.left - (bounds.width - target.width) / 2;
+    }
+  }, [currentStep, selectedSong.id, sourceMode, showPlaylistPanel]);
+
+  function changeSource(mode: SourceMode) {
+    setShowPlaylistPanel(true);
+    if (mode === sourceMode) return;
+    backingTrackEngine.stop();
+    setIsPlaying(false);
+    audioRef.current?.pause();
+    audioRef.current?.removeAttribute('src');
+    setAudioPlaying(false);
+    setAudioDuration(0);
+    setAudioCurrentTime(0);
+    setYtVideoId(null);
+    setSelectedOnline(null);
+    setSelectedLocal(null);
+    setFetchedLyrics(null);
+    setTeleprompterRunning(false);
+    setLoopA(null);
+    setLoopB(null);
+    setSourceMode(mode);
+  }
+
   return (
-    <div className="playlist-studio-view">
+    <div className="playlist-studio-view jam">
       <audio
         ref={audioRef}
         onTimeUpdate={() => {
@@ -627,44 +666,16 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
         }}
       />
 
-      {/* Slim Source Bar + Collapse Playlist Toggle */}
-      <div className="media-source-bar">
-        <div className="media-source-left">
-          <button
-            className="btn-ghost btn-sm"
-            onClick={() => setShowPlaylistPanel((v) => !v)}
-            title={showPlaylistPanel ? 'Hide song list for wider lyrics & player view' : 'Show song list'}
-          >
-            {showPlaylistPanel ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
-            <span>{showPlaylistPanel ? 'Focus View' : 'Show Songs'}</span>
-          </button>
-
-          <div className="seg-group" role="tablist" aria-label="Music library source">
-            <button
-              className={`seg-btn ${sourceMode === 'inbuilt' ? 'active' : ''}`}
-              onClick={() => setSourceMode('inbuilt')}
-            >
-              <Music size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Inbuilt ({ALL_INBUILT_SONGS.length})
-            </button>
-            <button
-              className={`seg-btn ${sourceMode === 'online' ? 'active' : ''}`}
-              onClick={() => setSourceMode('online')}
-            >
-              <Globe size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Online &amp; YouTube
-            </button>
-            <button
-              className={`seg-btn ${sourceMode === 'local' ? 'active' : ''}`}
-              onClick={() => setSourceMode('local')}
-            >
-              <Upload size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Full MP3 ({localTracks.length})
-            </button>
-          </div>
+      <div className="jam-toolbar">
+        <button className="library-toggle" aria-expanded={showPlaylistPanel} onClick={() => setShowPlaylistPanel(v => !v)}>
+          {showPlaylistPanel ? <PanelLeftClose size={18}/> : <PanelLeftOpen size={18}/>}
+          {showPlaylistPanel ? 'Hide list' : 'Find song'}
+        </button>
+        <div className="jam-sources" role="group" aria-label="Music source">
+          <button aria-pressed={sourceMode === 'inbuilt'} onClick={() => changeSource('inbuilt')}><Music size={16}/>Library</button>
+          <button aria-pressed={sourceMode === 'online'} onClick={() => changeSource('online')}><Globe size={16}/>Online</button>
+          <button aria-pressed={sourceMode === 'local'} onClick={() => changeSource('local')}><Upload size={16}/>MP3</button>
         </div>
-
-        <div className="playlist-top-actions">
           <input
             ref={fileInputRef}
             type="file"
@@ -673,22 +684,8 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
             onChange={handleLoadLocalMp3s}
             style={{ display: 'none' }}
           />
-          <button
-            className="btn-ghost btn-sm"
-            onClick={() => fileInputRef.current?.click()}
-            title="Load full-length MP3s from PC (with automatic synced lyrics!)"
-          >
-            <Upload size={14} /> + Full MP3
-          </button>
-          {!micActive && (
-            <button className="btn-emerald btn-sm" onClick={onToggleMic}>
-              <Mic size={14} /> Auto-Mic
-            </button>
-          )}
-        </div>
       </div>
 
-      {/* Main Studio Grid: Collapsible Playlist + Side-by-Side (Player | Dedicated Lyrics Stage)! */}
       <div className={`playlist-studio-grid ${showPlaylistPanel ? 'with-list' : 'wide-focus'}`}>
         {/* ZONE 1: Collapsible Song List */}
         {showPlaylistPanel && (
@@ -726,7 +723,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                     value={genreFilter}
                     onChange={(e) => setGenreFilter(e.target.value as SongGenre | 'All')}
                     aria-label="Filter genre"
-                    style={{ marginLeft: 'auto', maxWidth: 110 }}
+                    
                   >
                     {GENRES.map((g) => (
                       <option key={g} value={g}>
@@ -743,7 +740,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                       <button
                         className="mini-link-btn active"
                         onClick={() => {
-                          setSourceMode('online');
+                          changeSource('online');
                           runOnlineSearch(search);
                         }}
                       >
@@ -758,12 +755,13 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                         <div
                           key={song.id}
                           className={`playlist-song-item ${isSel ? 'selected' : ''}`}
-                          onClick={() => selectInbuiltSong(song, false)}
+                          onClick={() => { selectInbuiltSong(song, false); closeMobileList(); }}
                         >
                           <button
                             className={`playlist-mini-play ${isSel && isPlaying ? 'playing' : ''}`}
                             onClick={(e) => {
                               e.stopPropagation();
+                              closeMobileList();
                               if (isSel) toggleMasterPlay();
                               else selectInbuiltSong(song, true);
                             }}
@@ -772,11 +770,10 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                             {isSel && isPlaying ? <Pause size={12} /> : <Play size={12} />}
                           </button>
                           <div className="playlist-item-info">
-                            <div className="playlist-item-title">{song.title}</div>
-                            <div className="playlist-item-meta">
-                              <span className="lang-dot">{song.language}</span> · {song.raagOrScale}
+                            <div className="playlist-item-title" title={song.title}>{song.title}</div>
+                            <div className="playlist-item-meta" title={song.ctx9000Rhythm}>
+                              {song.language} · {song.ctx9000Rhythm.split(' ')[0]} · {song.defaultBpm} BPM
                             </div>
-                            <div className="song-rhythm">{song.ctx9000Rhythm} · {song.defaultBpm} BPM</div>
                           </div>
                           <button
                             className={`fav-star-btn ${isFav ? 'fav' : ''}`}
@@ -784,7 +781,8 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                               e.stopPropagation();
                               toggleFavorite(song.id);
                             }}
-                            aria-label="Favorite"
+                            aria-pressed={isFav}
+                            aria-label={`Favorite ${song.title}`}
                           >
                             <Heart size={13} fill={isFav ? 'currentColor' : 'none'} />
                           </button>
@@ -833,7 +831,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                 <div className="playlist-items-scroll custom-scroll" style={{ marginTop: 6 }}>
                   {onlineResults.length === 0 && !onlineLoading ? (
                     <div className="empty-records-box">
-                      Search millions of Hindi &amp; English songs for instant lyrics + preview, or embed any full YouTube song!
+                      Search by song title or artist.
                     </div>
                   ) : (
                     onlineResults.map((tr) => {
@@ -842,7 +840,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                         <div
                           key={tr.trackId}
                           className={`playlist-song-item ${isSel ? 'selected' : ''}`}
-                          onClick={() => selectOnlineTrack(tr, true)}
+                          onClick={() => { selectOnlineTrack(tr, true); closeMobileList(); }}
                         >
                           <img src={tr.artworkUrl} alt={tr.title} className="online-art-thumb" />
                           <div className="playlist-item-info">
@@ -861,15 +859,15 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
             {sourceMode === 'local' && (
               <>
                 <div className="playlist-col-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="picker-label" style={{ margin: 0 }}>FULL-LENGTH MP3s</span>
+                  <span className="picker-label" style={{ margin: 0 }}>Your audio</span>
                   <button className="btn-amber btn-sm" onClick={() => fileInputRef.current?.click()}>
-                    + Add
+                    Add MP3
                   </button>
                 </div>
                 <div className="playlist-items-scroll custom-scroll">
                   {localTracks.length === 0 ? (
                     <div className="empty-records-box">
-                      Load full 4–6 minute MP3/WAV songs from your computer — SwaraGuru auto-fetches synced lyrics &amp; gives you A–B Loop + Slow-Down Speed!
+                      Choose an MP3 or WAV file to practise.
                     </div>
                   ) : (
                     localTracks.map((tr) => {
@@ -878,7 +876,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                         <div
                           key={tr.id}
                           className={`playlist-song-item ${isSel ? 'selected' : ''}`}
-                          onClick={() => playLocalTrack(tr)}
+                          onClick={() => { playLocalTrack(tr); closeMobileList(); }}
                         >
                           <span className={`playlist-mini-play ${isSel && audioPlaying ? 'playing' : ''}`}>
                             {isSel && audioPlaying ? <Pause size={12} /> : <Play size={12} />}
@@ -894,54 +892,29 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                 </div>
               </>
             )}
-          </aside>
+        </aside>
         )}
 
-        {/* ZONE 2: Player Deck + Embedded Full-Song YouTube + Live Play-Along */}
         <section className="studio-card player-center-card">
-          <div className="player-now-header">
-            <div className="player-art-and-title">
-              {sourceMode === 'online' && selectedOnline?.artworkUrl ? (
-                <img src={selectedOnline.artworkUrl} alt={selectedOnline.title} className="now-playing-art" />
-              ) : (
-                <div className={`now-playing-eq ${activePlayingNow ? 'anim' : ''}`}>
-                  <span /><span /><span /><span />
-                </div>
-              )}
-              <div style={{ minWidth: 0 }}>
-                <div className="lesson-stage-eyebrow">
-                  <span className="meta-chip">
-                    {sourceMode === 'inbuilt'
-                      ? `Full Loop · ${selectedSong.language}`
-                      : ytVideoId
-                      ? 'Full Song (YouTube Embed)'
-                      : sourceMode === 'local'
-                      ? 'Full-Length MP3'
-                      : '30s Preview (Free API)'}
-                  </span>
-                </div>
-                <h3 className="jam-song-title compact-title">{activeTitleNow}</h3>
-                <div className="section-sub">
-                  {sourceMode === 'inbuilt'
-                    ? `Chords: ${selectedSong.chordsSummary.map(transposeLabel).join(' – ')}`
-                    : sourceMode === 'online' && selectedOnline
-                    ? selectedOnline.artist
-                    : 'Play Guitar or CT-X9000IN along'}
-                </div>
+          <div className="jam-heading">
+            {sourceMode === 'online' && selectedOnline?.artworkUrl &&
+              <img src={selectedOnline.artworkUrl} alt="" className="now-playing-art" />}
+            <div>
+              <h2>{activeTitleNow}</h2>
+              <div className="jam-caption">
+                {sourceMode === 'inbuilt'
+                  ? selectedSong.language + ' · ' + selectedSong.raagOrScale
+                  : sourceMode === 'online' ? selectedOnline?.artist : 'Local audio'}
               </div>
             </div>
+            {rhythm && (
+              <div className="jam-preset">
+                <span>CT-X9000IN · {sourceMode === 'inbuilt' ? 'Rhythm' : 'Suggested rhythm'}</span>
+                <strong>{rhythm}</strong>
+                {sourceMode !== 'inbuilt' && <small>Estimated from title or style</small>}
+              </div>
+            )}
           </div>
-
-          {rhythm && (
-            <div className="rhythm-guide" aria-live="polite">
-              <span>CT-X9000IN · {sourceMode === 'inbuilt' ? 'Rhythm' : 'Suggested rhythm'}</span>
-              <strong>{rhythm}</strong>
-              {sourceMode === 'inbuilt'
-                ? <b>{Math.round(selectedSong.defaultBpm * speed)} BPM</b>
-                : <small>Estimated from title or style</small>}
-            </div>
-          )}
-
           {/* Full-Song Upgrade Helper Bar for Online 30s Previews */}
           {sourceMode === 'online' && (
             <div className="full-song-upgrade-bar">
@@ -1011,13 +984,6 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               {/* Compact Multi-Function Transport Bar */}
               <div className="media-deck-controls compact">
                 <div className="transport-cluster">
-                  <button
-                    className={`icon-ctrl-btn ${shuffleOn ? 'active' : ''}`}
-                    onClick={() => setShuffleOn((v) => !v)}
-                    title="Shuffle"
-                  >
-                    <Shuffle size={14} />
-                  </button>
                   <button className="icon-ctrl-btn" onClick={handlePrevTrack} title="Previous">
                     <SkipBack size={15} />
                   </button>
@@ -1031,6 +997,26 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                   <button className="icon-ctrl-btn" onClick={handleNextTrack} title="Next">
                     <SkipForward size={15} />
                   </button>
+              </div>
+              <div className="jam-tempo">
+                {sourceMode === 'inbuilt' && <span>{Math.round(selectedSong.defaultBpm * speed)} BPM</span>}
+                <select aria-label="Playback speed" value={speed} onChange={e => setSpeed(Number(e.target.value))}>
+                  {[0.6, 0.75, 1, 1.15].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
+                </select>
+              </div>
+              <button className="jam-tools-toggle" aria-label="Practice tools" aria-expanded={showTools} onClick={() => setShowTools(v => !v)}>
+                <Sliders size={16}/> <span>Practice tools</span><ChevronDown size={14}/>
+              </button>
+            </div>
+            {showTools && (
+              <div className="pro-practice-cluster">
+                  <button
+                    className={`icon-ctrl-btn ${shuffleOn ? 'active' : ''}`}
+                    onClick={() => setShuffleOn((v) => !v)}
+                    title="Shuffle" aria-pressed={shuffleOn}
+                  >
+                    <Shuffle size={14} />
+                  </button>
                   <button
                     className={`icon-ctrl-btn ${loopMode !== 'off' ? 'active' : ''}`}
                     onClick={() =>
@@ -1041,9 +1027,6 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                     <Repeat size={14} />
                     <span className="tiny-mode-sub">{loopMode === 'one' ? '1' : loopMode === 'all' ? '∞' : ''}</span>
                   </button>
-                </div>
-
-                <div className="pro-practice-cluster">
                   <button
                     className={`mini-chip-btn ${loopA != null ? 'active' : ''}`}
                     onClick={handleABLoopClick}
@@ -1051,17 +1034,6 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                   >
                     {loopA == null ? 'A–B Loop' : loopB == null ? 'Set B…' : 'A–B ON ✕'}
                   </button>
-
-                  {[0.6, 0.75, 1.0, 1.15].map((sp) => (
-                    <button
-                      key={sp}
-                      className={`mini-chip-btn ${speed === sp ? 'active' : ''}`}
-                      onClick={() => setSpeed(sp)}
-                    >
-                      {sp}×
-                    </button>
-                  ))}
-
                   {sourceMode === 'inbuilt' ? (
                     <>
                       <button
@@ -1069,7 +1041,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                         onClick={() => setInstrumentalOnly((v) => !v)}
                       >
                         {instrumentalOnly ? <VolumeX size={12} /> : <Volume2 size={12} />}
-                        <span>{instrumentalOnly ? 'Solo Mode' : 'Guide'}</span>
+                        <span>{instrumentalOnly ? 'Guide off' : 'Guide on'}</span>
                       </button>
                       <button
                         className={`mini-chip-btn ${showMixer ? 'active' : ''}`}
@@ -1088,8 +1060,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                     </button>
                   )}
                 </div>
-              </div>
-
+            )}
               {/* Seekable Timeline */}
               <div className="scrub-bar-row">
                 <span className="time-mono">
@@ -1126,7 +1097,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
           )}
 
           {/* Collapsible 3-Track Mixer */}
-          {sourceMode === 'inbuilt' && showMixer && (
+          {sourceMode === 'inbuilt' && showTools && showMixer && (
             <div className="jam-mixer-strip compact-mixer">
               <div className="mixer-cell">
                 <span className="mixer-lbl">Lead</span>
@@ -1154,97 +1125,34 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </label>
             </div>
           )}
-
-          {/* Live Chord + Simultaneous Play-Along Strip */}
-          <div className="jam-live-hud compact-hud">
-            <div className="jam-chord-now-box">
-              <span className="tip-tag">{sourceMode === 'inbuilt' ? 'CHORD NOW' : 'KEY / SA'}</span>
-              <div className="jam-chord-big">
-                {sourceMode === 'inbuilt' ? activeChord : `Sa = ${WESTERN_NOTES[saShift]}`}
-              </div>
-              <div className="jam-chord-sub">
-                {sourceMode === 'inbuilt'
-                  ? `${nextChord ? `Next: ${nextChord}` : 'End'} · 🎸 ${selectedSong.guitarStrum}`
-                  : 'Use Fretboard / Keys below'}
-              </div>
-            </div>
-
-            <div className={`jam-sync-box status-${syncStatus ?? 'idle'}`}>
-              <span className="tip-tag">LIVE PLAY-ALONG</span>
-              <div className="jam-sync-verdict">
-                {livePlayedInfo ? (
-                  syncStatus === 'exact' ? (
-                    <>
-                      <CheckCircle2 size={14} /> Sync! {livePlayedInfo.formattedDisplay} ({livePlayedInfo.western})
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={14} /> {livePlayedInfo.formattedDisplay} ({livePlayedInfo.western})
-                    </>
-                  )
-                ) : (
-                  <span>Play Guitar / CT-X9000IN along!</span>
-                )}
-              </div>
-              <div className="jam-chord-sub">
-                {sourceMode === 'inbuilt' ? `Hits: ${syncHits} · ${selectedSong.ctx9000Tone}` : 'Auto-Mic & MIDI active'}
-              </div>
-            </div>
-          </div>
-
-          {/* Live Swara Note Strip for Inbuilt Songs */}
           {sourceMode === 'inbuilt' && (
-            <div className="swara-track-wrap compact">
-              <div className="swara-pills-row">
-                {selectedSong.steps.map((st, idx) => {
-                  const midi = st.offset != null ? saMidi + st.offset : null;
-                  const info = midi != null ? getSwaraInfo(midi, saMidi) : null;
-                  const isNow = stepEvent?.stepIndex === idx;
-                  const isPast = stepEvent != null && idx < stepEvent.stepIndex;
-                  const inLoop = loopA != null && loopB != null && idx >= loopA && idx <= loopB;
-                  const hasSharp = info?.western.includes('#') ?? false;
-                  return (
-                    <React.Fragment key={idx}>
-                      <button
-                        className={`swara-step-pill compact ${
-                          isNow ? 'demo' : isPast ? 'done-clean' : 'upcoming'
-                        } ${hasSharp ? 'has-sharp' : ''} ${inLoop ? 'in-ab-loop' : ''}`}
-                        onClick={() => startInbuiltSong(selectedSong, idx)}
-                      >
-                        {st.chord && <span className="step-chord-tag">{transposeLabel(st.chord)}</span>}
-                        <span className="step-swara">
-                          {info
-                            ? labelMode === 'hindi'
-                              ? info.formattedHindi
-                              : labelMode === 'western'
-                              ? info.western
-                              : info.formattedDisplay
-                            : '—'}
-                        </span>
-                        <span className={`step-western ${hasSharp ? 'sharp-note' : ''}`}>
-                          {info ? (labelMode === 'western' ? info.formattedDisplay : info.western) : '—'}
-                        </span>
-                      </button>
-                      {st.phraseEnd && <span className="phrase-divider" aria-hidden="true" />}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
+            <div className="jam-progression">
+              <span>Chords</span>
+              <strong>{selectedSong.chordsSummary.map(transposeLabel).join('  ·  ')}</strong>
+              {livePlayedInfo && (
+                <span className="jam-hit">
+                  {syncStatus === 'exact' ? <CheckCircle2 size={16}/> : <Sparkles size={16}/>}
+                  {livePlayedInfo.formattedDisplay} ({livePlayedInfo.western})
+                </span>
+              )}
+              {syncHits > 0 && <span>{syncHits} hits</span>}
             </div>
           )}
-        </section>
-
-        {/* ZONE 3: DEDICATED SIDE-BY-SIDE KARAOKE LYRICS STAGE (Auto-Scrolling, Large Font, No Manual Scroll!) */}
-        <section className="studio-card karaoke-lyrics-stage">
-          <div className="karaoke-stage-head">
-            <span className="coach-badge">
-              <FileText size={13} /> LIVE LYRICS STAGE
-            </span>
-            <div className="karaoke-controls">
+          <div className="jam-stage">
+            <div className="jam-cue">
+              <span>{sourceMode === 'inbuilt' ? 'Now' : 'Sa'}</span>
+              <strong>{sourceMode === 'inbuilt' ? activeChord : WESTERN_NOTES[saShift]}</strong>
+              {sourceMode === 'inbuilt' && <span>Next <b>{nextChord || 'End'}</b></span>}
+              {sourceMode !== 'inbuilt' && livePlayedInfo && <span>{livePlayedInfo.formattedDisplay}</span>}
+            </div>
+            <section className="jam-lyrics">
+              <div className="karaoke-stage-head">
+                <span><FileText size={15}/> Lyrics</span>
+                <div className="karaoke-controls">
               <button
-                className={`mini-chip-btn ${autoScrollLyrics || teleprompterRunning ? 'active' : ''}`}
+                className={`mini-chip-btn ${(synced ? autoScrollLyrics : teleprompterRunning) ? 'active' : ''}`}
                 onClick={() => {
-                  if (fetchedLyrics?.synced.length && !ytVideoId) {
+                  if (synced) {
                     setAutoScrollLyrics((v) => !v);
                   } else {
                     setTeleprompterRunning((v) => !v);
@@ -1254,7 +1162,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               >
                 <ArrowDown size={11} />
                 <span>
-                  {fetchedLyrics?.synced.length && !ytVideoId
+                  {synced
                     ? autoScrollLyrics
                       ? 'Auto-Sync'
                       : 'Sync OFF'
@@ -1284,14 +1192,9 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               <div className="karaoke-lines">
                 {(selectedSong.lyricsLines || []).map((line, i) => (
                   <p key={i} className="karaoke-line active">
-                    {line}
+                    {line.replace(/-\s+(?=\p{L})/gu, '')}
                   </p>
                 ))}
-                <div className="karaoke-footer-guide">
-                  <div><strong>🎸 Strum:</strong> {selectedSong.guitarStrum}</div>
-                  <div><strong>🎹 CT-X9000IN:</strong> {selectedSong.ctx9000Tone} · {selectedSong.ctx9000Rhythm}</div>
-                  <div><strong>🎵 Chords:</strong> {selectedSong.chordsSummary.map(transposeLabel).join(' – ')}</div>
-                </div>
               </div>
             ) : lyricsLoading ? (
               <div className="lyrics-loading-row">
@@ -1330,10 +1233,60 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </div>
             ) : (
               <div className="karaoke-empty">
-                <p>Select any Hindi or English song to see live auto-scrolling lyrics right here — hands-free while you play!</p>
+                <p>Choose a track to view available lyrics.</p>
               </div>
             )}
           </div>
+        </section>
+          </div>
+          {/* Live Swara Note Strip for Inbuilt Songs */}
+          {sourceMode === 'inbuilt' && (
+            <div className="swara-track-wrap compact">
+              <div className="swara-pills-row" ref={notesRef}>
+                {selectedSong.steps.map((st, idx) => {
+                  const midi = st.offset != null ? saMidi + st.offset : null;
+                  const info = midi != null ? getSwaraInfo(midi, saMidi) : null;
+                  const isNow = currentStep === idx;
+                  const isPast = stepEvent != null && idx < stepEvent.stepIndex;
+                  const inLoop = loopA != null && loopB != null && idx >= loopA && idx <= loopB;
+                  const hasSharp = info?.western.includes('#') ?? false;
+                  return (
+                    <React.Fragment key={idx}>
+                      <button
+                        aria-current={isNow ? 'step' : undefined}
+                        className={`swara-step-pill compact ${
+                          isNow ? 'demo' : isPast ? 'done-clean' : 'upcoming'
+                        } ${hasSharp ? 'has-sharp' : ''} ${inLoop ? 'in-ab-loop' : ''}`}
+                        onClick={() => startInbuiltSong(selectedSong, idx)}
+                      >
+                        {st.chord && <span className="step-chord-tag">{transposeLabel(st.chord)}</span>}
+                        <span className="step-swara">
+                          {info
+                            ? labelMode === 'hindi'
+                              ? info.formattedHindi
+                              : labelMode === 'western'
+                              ? info.western
+                              : info.formattedDisplay
+                            : '—'}
+                        </span>
+                        <span className={`step-western ${hasSharp ? 'sharp-note' : ''}`}>
+                          {info ? (labelMode === 'western' ? info.formattedDisplay : info.western) : '—'}
+                        </span>
+                      </button>
+                      {st.phraseEnd && <span className="phrase-divider" aria-hidden="true" />}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {sourceMode === 'inbuilt' && (
+            <details className="jam-tips">
+              <summary>Guitar strum &amp; keyboard tone</summary>
+              <p>Strum · {selectedSong.guitarStrum}</p>
+              <p>Tone · {selectedSong.ctx9000Tone}</p>
+            </details>
+          )}
         </section>
       </div>
 
