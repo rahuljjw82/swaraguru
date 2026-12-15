@@ -20,7 +20,7 @@ export const RockstarGallery: React.FC<RockstarGalleryProps> = ({
   activeAvatarSrc,
   onSelectAvatar,
 }) => {
-  const [sketchFilterOn, setSketchFilterOn] = useState(true);
+  const [sketchFilterOn, setSketchFilterOn] = useState(false);
   const [lightboxList, setLightboxList] = useState<LightboxItem[]>([]);
   const [lightboxIdx, setLightboxIdx] = useState<number>(-1);
 
