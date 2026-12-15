@@ -45,6 +45,20 @@ export const CTX_TONES: CtxToneItem[] = [
   { number: '333', name: 'Sitar 1', category: 'Indian', bestFor: 'Raag Yaman, Bhupali, Bhairav (use Pitch Bend wheel for Meend!)' },
   { number: '336', name: 'Sitar Pad', category: 'Indian', bestFor: 'Ambient devotional & atmospheric Raga intros' },
   { number: '363', name: 'Bansuri 1', category: 'Indian', bestFor: 'Soulful Raag Shivranjani, Bhupali & Bollywood melodies' },
+  { number: 'Indian Bank', name: 'Santoor / Sarod / Shehnai', category: 'Indian', bestFor: 'Festive melodies, Kashmiri/folk riffs & expressive leads' },
+  { number: 'Indian Bank', name: 'Tanpura / Shruti Box', category: 'Indian', bestFor: 'Dedicated drone layer for pure pitch & Sur training' },
+  { number: '001', name: 'Stage Piano', category: 'Piano & Keys', bestFor: 'Clean Western + Sargam note clarity, Happy Birthday & Pop' },
+  { number: 'Piano Bank', name: 'Warm Electric Piano', category: 'Piano & Keys', bestFor: 'Bollywood unplugged ballads & chord progressions' },
+  { number: 'Strings Bank', name: 'Warm Strings (Layer)', category: 'Guitar & Strings', bestFor: 'Press LAYER with Piano or Harmonium for concert fullness' },
+  { number: 'Guitar Bank', name: 'Nylon / Steel Guitar', category: 'Guitar & Strings', bestFor: 'Matching tone when practicing alongside acoustic guitar' },
+];
+
+export const CTX_RHYTHMS: CtxRhythmItem[] = [
+  { number: '205', name: 'Keharwa Tanpura & Tabla', taalBeats: '8 Beats (4+4)', category: 'Tanpura + Tabla', bestFor: 'BEST for daily Sargam, Alankars, Raag Kafi & Bollywood songs!' },
+  { number: '206', name: 'Dadra Tanpura & Tabla', taalBeats: '6 Beats (3+3)', category: 'Tanpura + Tabla', bestFor: 'Light classical, ghazals, waltz & flowing melodies' },
+  { number: '207', name: 'Teen Taal Tanpura & Tabla', taalBeats: '16 Beats (4+4+4+4)', category: 'Tanpura + Tabla', bestFor: 'Classical Ragas (Yaman, Bhupali, Bhairav, Bilawal)!' },
+  { number: '208', name: 'Rupak Tanpura & Tabla', taalBeats: '7 Beats (3+2+2)', category: 'Tanpura + Tabla', bestFor: 'Intermediate classical phrasing & devotional songs' },
+  { number: '209', name: 'Deepchandi Tanpura & Tabla', taalBeats: '14 Beats (3+4+3+4)', category: 'Tanpura + Tabla', bestFor: 'Thumri, expressive semi-classical practice' },
   { number: '177', name: 'Keharwa 1', taalBeats: '8 beats', category: 'Indian Taal', bestFor: 'Hindi songs and patriotic melodies' },
   { number: '183', name: 'Bhajan 1', taalBeats: '8 beats', category: 'Indian Taal', bestFor: 'Bhajans and aarti' },
   { number: '189', name: 'Indian Pop 1', taalBeats: '4/4', category: 'Folk & Pop', bestFor: 'Bollywood chord progressions' },
@@ -94,18 +108,6 @@ export function suggestRhythm(style: string): string {
   if (preset) return '#' + preset.number + ' ' + preset.name;
   return rhythmStyles.find(([pattern]) => pattern.test(style))?.[1] ?? '#023 Straight 8 Beat';
 }
-
-export const CTX_RHYTHMS: CtxRhythmItem[] = [
-  { number: '205', name: 'Keharwa Tanpura & Tabla', taalBeats: '8 Beats (4+4)', category: 'Tanpura + Tabla', bestFor: 'BEST for daily Sargam, Alankars, Raag Kafi & Bollywood songs!' },
-  { number: '206', name: 'Dadra Tanpura & Tabla', taalBeats: '6 Beats (3+3)', category: 'Tanpura + Tabla', bestFor: 'Light classical, ghazals, waltz & flowing melodies' },
-  { number: '207', name: 'Teen Taal Tanpura & Tabla', taalBeats: '16 Beats (4+4+4+4)', category: 'Tanpura + Tabla', bestFor: 'Classical Ragas (Yaman, Bhupali, Bhairav, Bilawal)!' },
-  { number: '208', name: 'Rupak Tanpura & Tabla', taalBeats: '7 Beats (3+2+2)', category: 'Tanpura + Tabla', bestFor: 'Intermediate classical phrasing & devotional songs' },
-  { number: '209', name: 'Deepchandi Tanpura & Tabla', taalBeats: '14 Beats (3+4+3+4)', category: 'Tanpura + Tabla', bestFor: 'Thumri, expressive semi-classical practice' },
-  { number: 'Indian Bank', name: 'Keharwa 1 / 2', taalBeats: '8 Beats', category: 'Indian Taal', bestFor: 'Saare Jahan Se Accha, patriotic & modern Hindi songs' },
-  { number: 'Indian Bank', name: 'Bhajan 1 / 2', taalBeats: '8 Beats', category: 'Indian Taal', bestFor: 'Devotional tunes, Aarti, peaceful evening practice' },
-  { number: 'Indian Bank', name: 'Indian Pop 1–5', taalBeats: '4/4 Beat', category: 'Folk & Pop', bestFor: 'Upbeat Bollywood hits, chord progression jams' },
-  { number: 'Indian Bank', name: 'Bhangra / Garba / Dandiya', taalBeats: '4/4 / 6/8', category: 'Folk & Pop', bestFor: 'Energetic festive rhythms & fast finger agility' },
-];
 
 export const CTX_CHORD_MODES: CtxChordModeItem[] = [
   {
