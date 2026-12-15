@@ -37,6 +37,7 @@ import {
   savePracticeDiary,
   type PracticeDiaryState,
 } from './music/practiceLog';
+import { ChordCourse } from './components/ChordCourse';
 import { PitchGauge } from './components/PitchGauge';
 import { GuitarFretboard } from './components/GuitarFretboard';
 import { StudioKeyboard } from './components/StudioKeyboard';
@@ -76,7 +77,7 @@ import {
   Settings2,
 } from 'lucide-react';
 
-type TabId = 'practice' | 'songs' | 'chords' | 'studio';
+type TabId = 'course' | 'practice' | 'songs' | 'chords' | 'studio';
 type ThemeChoice =
   | 'auto'
   | 'guitar-sunburst'
@@ -253,6 +254,27 @@ export function App() {
     setIsDemoPlaying(false);
     setDemoIndex(null);
   }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (activeTab !== 'practice') {
+      stopDemo();
+      setMetronomeOn(false);
+    }
+    if (activeTab === 'course') setTanpuraOn(false);
+  }, [activeTab, stopDemo]);
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = trackRef.current;
+    const target = row?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!row || !target) return;
+    const rect = target.getBoundingClientRect();
+    const bounds = row.getBoundingClientRect();
+    if (rect.right > bounds.right || rect.left < bounds.left) {
+      row.scrollLeft += rect.left - bounds.left - (bounds.width - rect.width) / 2;
+    }
+  }, [stepIndex, demoIndex, activeTab, showAllLessons, lesson]);
 
   const restartLesson = useCallback(
     (targetLesson: Lesson = lesson) => {
@@ -710,11 +732,18 @@ export function App() {
               <span>Chords &amp; CT-X</span>
             </button>
             <button
+              className={`nav-tab ${activeTab === 'course' ? 'active' : ''}`}
+              onClick={() => setActiveTab('course')}
+            >
+              <BookOpen size={16} />
+              <span>Chord course</span>
+            </button>
+            <button
               className={`nav-tab ${activeTab === 'studio' ? 'active' : ''}`}
               onClick={() => setActiveTab('studio')}
             >
               <Gauge size={15} />
-              <span>My Studio</span>
+              <span>Studio</span>
             </button>
           </nav>
 
@@ -752,7 +781,7 @@ export function App() {
       </header>
 
       {/* Ultra-Clean Control Bar: Only 3 Essential Choices + Collapsible Settings */}
-      <div className="control-ribbon">
+      <div className="control-ribbon" hidden={activeTab === 'course'}>
         <div className="control-ribbon-inner">
           <div className="seg-group instrument-seg-group" role="group" aria-label="Instrument mode">
             {(['guitar', 'keyboard', 'both'] as InstrumentMode[]).map((mode) => (
@@ -801,7 +830,7 @@ export function App() {
             aria-expanded={showSettingsDrawer}
           >
             <Settings2 size={14} />
-            <span>Theme &amp; Options</span>
+            <span>Settings</span>
             {showSettingsDrawer ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
           </button>
         </div>
@@ -895,6 +924,7 @@ export function App() {
 
       {/* Main Content Area */}
       <main className="studio-main">
+        {activeTab === 'course' && <ChordCourse instrument={instrument} />}
         {activeTab === 'practice' && !showAllLessons && (
           <div className="practice-view">
             {/* Compact Lesson Bar + Swara Sequence */}
@@ -941,7 +971,7 @@ export function App() {
                     onClick={() => setShowAllLessons(true)}
                     title="Browse all 15 Lessons & Ragas with difficulty & stars"
                   >
-                    <BookOpen size={14} /> All
+                    <BookOpen size={14} /> Lessons
                   </button>
                 </div>
 
@@ -951,7 +981,7 @@ export function App() {
                     onClick={toggleDemo}
                   >
                     {isDemoPlaying ? <Square size={13} /> : <Play size={13} />}
-                    <span>{isDemoPlaying ? 'Stop' : 'Hear Guru'}</span>
+                    <span>{isDemoPlaying ? 'Stop' : 'Demo'}</span>
                   </button>
 
                   <button className="btn-ghost btn-sm" onClick={hearTargetNote} title="Hear current target note">
@@ -960,10 +990,12 @@ export function App() {
 
                   <button
                     className={`btn-ghost btn-sm ${metronomeOn ? 'active-beat' : ''}`}
+                    aria-pressed={metronomeOn}
+                    aria-label="Metronome"
                     onClick={() => setMetronomeOn((v) => !v)}
                   >
                     <span className={`beat-dot ${beatStep === 1 ? 'sam' : beatStep > 0 ? 'tick' : ''}`} />
-                    <span>{bpm} BPM</span>
+                    <span>Beat</span>
                   </button>
 
                   <button className="btn-ghost btn-sm" onClick={skipCurrentNote} title="Skip note">
@@ -976,9 +1008,17 @@ export function App() {
                 </div>
               </div>
 
+              <label className="tempo-adjust">
+                <span>Speed</span>
+                <input type="range" min="35" max="180" value={bpm}
+                  aria-label="Practice tempo in beats per minute"
+                  onChange={e => { stopDemo(); setBpm(Number(e.target.value)); }} />
+                <output>{bpm} BPM</output>
+              </label>
+
               {/* Clean 2-Line Swara + C D E F# Strip */}
               <div className="swara-track-wrap compact">
-                <div className="swara-pills-row">
+                <div className="swara-pills-row" ref={trackRef}>
                   {lesson.notes.map((ln, idx) => {
                     const midi = saMidi + ln.offset;
                     const info = getSwaraInfo(midi, saMidi);
@@ -999,6 +1039,7 @@ export function App() {
                     return (
                       <React.Fragment key={idx}>
                         <button
+                          aria-current={isCurrent || isDemoNow ? 'step' : undefined}
                           className={`swara-step-pill compact ${stateCls} ${hasSharp ? 'has-sharp' : ''}`}
                           onClick={() => soundEngine.playNote(midi, synthVoice, 0.9, 0.34)}
                           title={`${info.swara.name} (${info.western})${ln.hint ? ` · ${ln.hint}` : ''}`}
@@ -1262,8 +1303,7 @@ export function App() {
         )}
       </main>
 
-      {/* Clean 4-Tab Mobile Bottom Navigation */}
-      <nav className="mobile-bottom-nav four-tabs" aria-label="Mobile navigation">
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <button
           className={`mob-nav-btn ${activeTab === 'practice' ? 'active' : ''}`}
           onClick={() => {
@@ -1289,11 +1329,18 @@ export function App() {
           <span>Chords</span>
         </button>
         <button
+          className={`mob-nav-btn ${activeTab === 'course' ? 'active' : ''}`}
+          onClick={() => setActiveTab('course')}
+        >
+          <BookOpen size={19} />
+          <span>Course</span>
+        </button>
+        <button
           className={`mob-nav-btn ${activeTab === 'studio' ? 'active' : ''}`}
           onClick={() => setActiveTab('studio')}
         >
           <Gauge size={19} />
-          <span>My Studio</span>
+          <span>Studio</span>
         </button>
       </nav>
 
