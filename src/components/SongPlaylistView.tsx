@@ -1,3 +1,4 @@
+import {SongShapes,VideoListener} from './MusicLab';
 import { getVideoSong, matchPreview, readSongTags, splitSongName, youtubeId, type SongIdentity } from '../music/identifySong';
 import { suggestRhythm } from '../music/casioCtx9000';
 import { analyseRecording, type ChordCue } from '../music/songHarmony';
@@ -89,6 +90,13 @@ function titleKey(title: string) {
   return title.toLowerCase().split(/[([]/)[0].replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 }
 
+function libraryMatch(title:string,artist=''){
+  const words=' '+titleKey(title)+' '+titleKey(artist)+' ';
+  const clean=(s:string)=>titleKey(s).replace(/ (vibe|style)$/,'');
+  return ALL_INBUILT_SONGS.find(s=>clean(s.title)===titleKey(title)) ??
+    ALL_INBUILT_SONGS.filter(s=>clean(s.title).length>=8 && words.includes(' '+clean(s.title)+' '))
+    .sort((a,b)=>clean(b.title).length-clean(a.title).length)[0];
+}
 const catalogRhythms = new Map(ALL_INBUILT_SONGS.map(song => [titleKey(song.title), song.ctx9000Rhythm]));
 
 function isSnowman(title: string, artist = '') {
@@ -99,7 +107,7 @@ function isSnowman(title: string, artist = '') {
 
 function trackRhythm(title: string, genre = '', artist = '') {
   if (isSnowman(title, artist)) return '#077 Waltz 1';
-  return catalogRhythms.get(titleKey(title)) ?? suggestRhythm(title + ' ' + genre);
+  return catalogRhythms.get(titleKey(title)) ?? libraryMatch(title,artist)?.ctx9000Rhythm ?? suggestRhythm(title + ' ' + genre);
 }
 const snowmanChords = ['C#', 'D#m', 'G#', 'A#m', 'F7', 'F#'];
 const concertNames = ['D♭', 'E♭m', 'A♭', 'B♭m', 'F7', 'G♭'];
@@ -335,7 +343,12 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
     const controller = new AbortController();
     let current = true;
     const timer = window.setTimeout(() => controller.abort(), 10000);
-    getVideoSong(ytVideoId, controller.signal)
+    getVideoSong(ytVideoId, controller.signal).catch(async()=>{
+      const response=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+ytVideoId),{signal:controller.signal});
+      const data=await response.json();
+      if(!data.title)throw Error('Missing title');
+      return splitSongName(data.title,data.author_name);
+    })
       .then(song => { if (current) setVideoSong(song); })
       .catch(() => { if (current) setEditName(true); })
       .finally(() => {
@@ -594,6 +607,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
       audioRef.current.pause();
       setAudioPlaying(false);
     }
+    setAudioCurrentTime(0);
     setYtVideoId(id);
     setShowYtBox(false);
     setYtInput('');
@@ -721,8 +735,8 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   const builtIn = sourceMode === 'inbuilt';
   const snowman = !!songTitle && isSnowman(songTitle, songArtist);
   const match = useMemo(() => songTitle && !builtIn
-    ? ALL_INBUILT_SONGS.find(song => titleKey(song.title) === titleKey(songTitle))
-    : undefined, [songTitle, builtIn]);
+    ? libraryMatch(songTitle,songArtist)
+    : undefined, [songTitle, songArtist, builtIn]);
   const recording = ytVideoId ? reference?.previewUrl : builtIn ? undefined
     : sourceMode === 'online' ? selectedOnline?.previewUrl : selectedLocal?.url;
   const cues = useAudioChords(recording);
@@ -732,7 +746,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   const detected = useMemo(() => [...new Set(cues?.map(cue => cue.name))], [cues]);
   const guideChords = builtIn ? selectedSong.chordsSummary.map(transposeLabel)
     : snowman ? snowmanChords : detected.length ? detected
-    : match ? match.chordsSummary : ['C', 'G', 'Am', 'F'].map(transposeLabel);
+    : match ? match.chordsSummary : [];
   const displayChord = (name: string) => {
     if (!snowman) return name;
     const index = snowmanChords.indexOf(name === 'F' ? 'F7' : name);
@@ -744,7 +758,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
   const pattern = strummingGuide(/^[DU][DU ·]+/.test(style) ? style : style + ' ' + (rhythm || ''));
   const guideLabel = builtIn ? 'Chords' : snowman ? 'Snowman · D♭ major'
     : detected.length ? (ytVideoId ? 'Estimated from matching preview' : 'Estimated chords') : match ? 'Library arrangement'
-    : recording && !cues ? 'Listening… · practice idea' : 'Practice idea in ' + WESTERN_NOTES[saShift];
+    : identifying ? 'Looking up video…' : recording && !cues ? 'Checking the recording…' : 'No reliable chord match yet';
 
   const synced = sourceMode !== 'inbuilt' && !!fetchedLyrics?.synced.length && !ytVideoId;
   const currentStep = stepEvent?.stepIndex ?? 0;
@@ -1132,6 +1146,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                   <button type="submit" className="btn-amber btn-sm">
                     Load video
                   </button>
+                  <small style={{width:'100%'}}>Title lookup uses YouTube, then Noembed if needed. Use Files for private recordings.</small>
                 </form>
               )}
             </div>
@@ -1294,7 +1309,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </label>
             </div>
           )}
-          {(builtIn || songTitle) && (
+          {(builtIn || songTitle || ytVideoId) && (
             <section className="playing-guide" aria-label="Song chords and strumming">
               <div className="chord-set">
                 <div className="guide-heading">
@@ -1305,11 +1320,15 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="song-chords">
-                  {guideChords.map((ch, i) => (
-                    <strong key={i} className={now === displayChord(ch) ? 'sounding' : ''}>{displayChord(ch)}</strong>
-                  ))}
-                </div>
+                {guideChords.length>0 && <SongShapes key={String(ytVideoId)+songTitle+capo} names={guideChords.map(displayChord)} now={now||undefined}/>}
+                {snowman && capo && <small>Keep capo 1 on. Read frets from it. Sound samples play the written shapes without capo.</small>}
+                {ytVideoId && !snowman && !!cues?.length && <details className="song-changes">
+                  <summary>Chord changes in the matching preview</summary>
+                  <p>These times start at the preview, so use the chord mic for the video.</p>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:9}}>{cues.map(c=><span key={c.time}>{c.time.toFixed(1)}s · <b>{c.name}</b></span>)}</div>
+                </details>}
+                {ytVideoId && guideChords.length>0 && <small>Practice guide · timing and key may differ from the video. Start with one downstroke per beat, then add the skips and upstrokes.</small>}
+                {ytVideoId && !guideChords.length && !identifying && <small>Check the song name above or use the chord mic below.</small>}
                 {snowman && (
                   <details className="song-changes">
                     <summary>{capo ? 'Capo 1' : 'No capo'} · Verse &amp; chorus</summary>
@@ -1318,7 +1337,7 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
                   </details>
                 )}
                 {!builtIn && !snowman && !match && !detected.length && !!cues &&
-                  <small>Audio unclear or unavailable. Try this loop with your chosen Sa.</small>}
+                  <small>Audio unclear or unavailable. Try a clearer recording.</small>}
               </div>
               <div className="song-strokes">
                 <div className="guide-heading">Guitar · suggested strum</div>
@@ -1327,9 +1346,10 @@ export const SongPlaylistView: React.FC<SongPlaylistViewProps> = ({
               </div>
             </section>
           )}
+          {ytVideoId && <VideoListener key={ytVideoId}/>}
           <div className="jam-stage">
             <div className="jam-cue">
-              <span>{builtIn ? 'Now' : now ? 'Now ≈' : snowman ? 'Key' : 'Sa'}</span>
+              <span>{builtIn ? 'Now' : now ? 'Now ≈' : snowman ? 'Key' : 'Your Sa'}</span>
               <strong>{now || (snowman ? 'D♭' : WESTERN_NOTES[saShift])}</strong>
               {(builtIn || upcoming) && <span>Next <b>{upcoming || 'End'}</b></span>}
               {livePlayedInfo && <span className="jam-hit">
